@@ -8,7 +8,9 @@ Il dominio `bluetti_local` è indipendente da `bluetti` e `bluetti_bt`. La disin
 
 ## Stato del lavoro
 
-Versione **0.4.1 in anteprima**. Il protocollo è stato verificato su EL30V2 con firmware IoT 8024.14: acquisizione passiva, confronto con la mappa registri e prova diretta del ricevitore. Il collaudo dell’integrazione completa in Home Assistant e la verifica di stabilità prolungata sono registrati separatamente dai test del solo protocollo.
+Versione **0.4.2 in anteprima**. La EL30V2 invia un rapporto ogni 30 secondi circa. Dopo il rapporto 511, il contatore riparte da 256. Le versioni precedenti scartavano quei dati come vecchi e, dopo 90 secondi senza campioni accettati, segnalavano la perdita di telemetria. La 0.4.2 riconosce il nuovo ciclo e mantiene la soglia di 90 secondi.
+
+Il 16 dicembre 2026 la versione 0.4.2 ha superato 118 test in Home Assistant 2026.12.2 isolato. Su una EL30V2 reale abbiamo osservato la sequenza 510 → 511 → 256 → 257 senza interruzioni nella telemetria. Le prove precedenti sul protocollo includevano il firmware IoT 8024.14, il confronto con la mappa dei registri e la verifica diretta del ricevitore. Rimane da verificare la stabilità prolungata.
 
 Il supporto di altri modelli BLUETTI richiede prove e mappe registri dedicate.
 

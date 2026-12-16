@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from .const import STALE_SECONDS
 from .profile import FIELDS, PROFILE, decode_field
-from .protocol import _report_registers
+from .protocol import _report_registers, cycle_is_newer
 
 
 @dataclass
@@ -65,10 +65,8 @@ class Discovery:
             if not (start <= field.address and field.address + field.words <= start + count):
                 continue
             observation = self.observations[field.key]
-            if observation.cycle is not None:
-                delta = (cycle - observation.cycle) % 65536
-                if not 0 < delta <= 32767:
-                    continue
+            if observation.cycle is not None and not cycle_is_newer(cycle, observation.cycle):
+                continue
             offset = 17 + (field.address - start) * 2
             try:
                 value = decode_field(field, payload[offset:offset + field.words * 2], self.device.sn)

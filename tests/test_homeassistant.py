@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, HassJob
 from homeassistant.config_entries import ConfigEntries
 from homeassistant.setup import async_setup_component
 from homeassistant import loader
+from homeassistant.helpers import frame
 from homeassistant.helpers import (entity_registry, device_registry, area_registry,
                                   category_registry, floor_registry, issue_registry,
                                   label_registry, translation, restore_state)
@@ -32,6 +33,7 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.temp=tempfile.TemporaryDirectory()
         shutil.copytree('/audit/custom_components',Path(self.temp.name)/'custom_components')
         self.hass=HomeAssistant(self.temp.name)
+        frame.async_setup(self.hass)
         loader.async_setup(self.hass)
         if getattr(self.hass,'config_entries',None) is None:
             self.hass.config_entries=ConfigEntries(self.hass,{})

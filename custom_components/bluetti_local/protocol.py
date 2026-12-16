@@ -86,6 +86,18 @@ def decode_output_report(payload):
     return cycle, values
 
 
+def cycle_is_newer(cycle: int, previous: int) -> bool:
+    """Compare EL30V2 report cycles using half-range serial arithmetic.
+
+    In the 0x01xx report series the device rolls the low byte from
+    0xff to 0x00 while keeping the prefix. Outside that series retain
+    the existing 16-bit ordering. Reject equal and ambiguous half turns.
+    """
+    if 0x0100 <= previous <= 0x01FF and 0x0100 <= cycle <= 0x01FF:
+        return 0 < (cycle - previous) % 256 < 128
+    return 0 < (cycle - previous) % 65536 < 32768
+
+
 class Samples:
     """Required fields must share one fresh, checksum-validated report cycle."""
     def __init__(self, *, fields=FIELD_MAP, decoder=decode_report):
@@ -108,7 +120,7 @@ class Samples:
         if not values:
             return None
         if self.cycle is not None and cycle != self.cycle:
-            if (cycle - self.cycle) % 65536 > 32767:
+            if not cycle_is_newer(cycle, self.cycle):
                 return None  # An old report cannot become a new fresh sample.
         if cycle != self.cycle or self.since is None or now - self.since > 5:
             self.cycle, self.since, self.values = cycle, now, {}

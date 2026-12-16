@@ -51,6 +51,47 @@ class DiscoveryTests(unittest.TestCase):
         self.assertFalse(self.discovery.confirmed)
         self.assertEqual(self.discovery.observations['remaining_hours'].seen_at, 100)
 
+    def test_low_byte_wrap_updates_all_three_consumers(self):
+        for cycle in (510, 511, 256, 257, 259):
+            self.now += 30
+            self.feed(cycle)
+            self.assertEqual(self.device.report_cycle, cycle)
+            self.assertEqual(self.device.output_report_cycle, cycle)
+            self.assertTrue(all(o.cycle == cycle for o in self.discovery.observations.values()))
+        self.assertEqual(self.device.valid_samples, 5)
+        self.assertEqual(self.device.valid_output_samples, 5)
+
+    def test_wrap_with_missing_reports_and_reordered_frames(self):
+        self.feed(510)
+        self.now += 30
+        self.feed(259)
+        for old in (511, 256, 259, 387):
+            self.now += 10
+            self.feed(old)
+        self.assertEqual(self.device.valid_samples, 2)
+        self.assertEqual(self.device.valid_output_samples, 2)
+        self.assertTrue(all(o.cycle == 259 for o in self.discovery.observations.values()))
+        self.now += 51
+        self.assertFalse(self.device.online)
+        self.assertFalse(self.device.outputs_online)
+
+    def test_wrap_does_not_combine_old_fragments(self):
+        self.protocol.feed(publish(full_reports(511)[0]))
+        self.protocol.feed(publish(full_reports(256)[1]))
+        self.protocol.feed(publish(full_reports(511)[1]))
+        self.assertEqual(self.device.valid_samples, 0)
+        self.protocol.feed(publish(full_reports(256)[0]))
+        self.assertEqual(self.device.valid_samples, 1)
+        self.assertEqual(self.device.report_cycle, 256)
+
+    def test_repeated_low_byte_wraps(self):
+        for i in range(520):
+            self.now += 30
+            self.feed(0x100 + (i % 256))
+        self.assertEqual(self.device.valid_samples, 520)
+        self.assertEqual(self.device.valid_output_samples, 520)
+        self.assertTrue(all(o.count == 520 for o in self.discovery.observations.values()))
+
     def test_counter_wrap_confirms_new_cycle(self):
         self.feed(65535); self.now += 30; self.feed(0)
         self.assertEqual(len(self.discovery.confirmed), 19)

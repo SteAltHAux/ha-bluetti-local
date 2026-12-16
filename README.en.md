@@ -4,7 +4,9 @@
 
 Read-only, local Wi-Fi telemetry for the **BLUETTI Elite 30 V2 (EL30V2)**. No cloud account or Bluetooth connection is required by this integration. It is derived in part from the official BLUETTI integration, with a separate `bluetti_local` domain and an independently implemented local transport.
 
-**Preview release 0.4.1.** Tested with EL30V2 IoT firmware **8024.14** and Home Assistant **2026.10.4**. Other models, firmware versions and regions have not been validated. Long-term reliability over days or weeks has not yet been established. This is an independent project, not an official BLUETTI product.
+**Preview release 0.4.2.** The EL30V2 sends a report about every 30 seconds. When the counter rolled from 511 to 256, earlier versions discarded fresh reports and marked the telemetry offline after 90 seconds. Version 0.4.2 accepts the rollover and keeps the 90-second freshness rule.
+
+On 16 December 2026, 118 tests passed in an isolated Home Assistant 2026.12.2 environment. A live EL30V2 showed continuous telemetry across reports 510 → 511 → 256 → 257. Earlier tests covered IoT firmware 8024.14 and Home Assistant 2026.10.4. Other models, firmware versions, regions and long-term reliability remain unverified. This project is independent of BLUETTI.
 
 Setup, options, all 23 entity names, and charging mode labels are available in English and Italian. Home Assistant handles language selection. Upgrading preserves existing entity IDs and custom names.
 

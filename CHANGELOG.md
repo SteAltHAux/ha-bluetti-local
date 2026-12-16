@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 - 2026-12-16 (preview)
+
+- Handle the low-byte rollover of EL30V2 0x01xx report cycles for numeric telemetry, AC/DC indicators and discovered fields.
+- Keep the 90-second freshness rule and reject duplicate, late, mixed and ambiguous reports.
+- Add regression tests for two consecutive rollovers, lost packets and delayed fragments.
+
 ## 0.4.1 — 2026-11-03 (preview)
 
 - Localize all 23 entity names in English and Italian using Home Assistant's translation catalogs.
