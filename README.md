@@ -2,7 +2,7 @@
 
 [🇺🇦 Українська](#-українська) · [🇬🇧 English](#-english) · [🇮🇹 Italiano](#-italiano)
 
-Unofficial community fork of [citroale90/ha-bluetti-local](https://github.com](https://github.com/citroale90/ha-bluetti-local) (based on **v0.4.2**).
+Unofficial community fork of [citroale90/ha-bluetti-local](https://github.com/citroale90/ha-bluetti-local) (based on **v0.4.2**).
 
 ---
 
