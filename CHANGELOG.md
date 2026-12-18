@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.2-fork1] - 2026-12-18 (Community Fork by @SteAltHAux)
+
+### Added
+- **Multi-Model Support (`EL30V2` & `PR30V2`)**: Automatic model detection from MQTT prelude and `SUB`/`PUB` topics with live Home Assistant device registry updates (`device_registry.async_update_device`), while preserving `MODEL = "EL30V2"` for upstream compatibility.
+- **Optional Transparent Cloud MITM Bridge (`cloud_proxy`)**: Configurable boolean option (`false` by default) in both initial setup and integration options. When enabled, proxies station traffic to the BLUETTI cloud broker (`BROKER_ROUTING_ADDRESS:18760`) with thread-safe forwarding and automatic local fallback, enabling simultaneous Home Assistant monitoring and official mobile app access.
+- **External Cloud Request Sensor (`last_cloud_external_request`)**: Diagnostic timestamp sensor (`SensorDeviceClass.TIMESTAMP`) recording incoming cloud `PUBLISH` packets with a `3.0s` debounce window.
+- **Extended Bridge Diagnostics**: Added `cloud_proxy_enabled`, `cloud_connected`, `cloud_connects`, `cloud_disconnects`, `cloud_tx_bytes`, `cloud_rx_bytes`, `cloud_external_requests`, `last_cloud_external_request_age_s`, and `last_cloud_error` to receiver diagnostics.
+- **Documentation**: Added trilingual fork overview (`README.md` in Ukrainian, English, and Italian) with a *Use at your own risk* disclaimer, preserved Italian upstream docs as `README.it.md`, and added Ukrainian translation `README.uk.md`.
+
 ## 0.4.2 - 2026-12-16 (preview)
 
 - Handle the low-byte rollover of EL30V2 0x01xx report cycles for numeric telemetry, AC/DC indicators and discovered fields.
