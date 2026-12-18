@@ -58,7 +58,7 @@ class BluettiSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        return self._device.telemetry_attributes
+        return self._device.measurement_attributes(self._device.telemetry_attributes)
 
     async def async_added_to_hass(self):
         self._device.register_callback(self.async_write_ha_state)
@@ -78,7 +78,7 @@ class LastSampleSensor(BluettiSensor):
 
     @property
     def extra_state_attributes(self):
-        attributes = dict(super().extra_state_attributes)
+        attributes = self._device.telemetry_attributes
         status = getattr(self._device, "cloud_status", {})
         if status.get("state", "off") != "off":
             attributes["cloud_proxy_state"] = status["state"]

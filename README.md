@@ -2,7 +2,13 @@
 
 [English documentation](README.en.md) · [Configurazione di rete](docs/network.md)
 
-**Anteprima 0.5.0** per Elite 30 V2 (EL30V2) e Premium 30 V2 (PR30V2). Home Assistant riceve le misure tramite Wi-Fi. Il componente deriva in parte dall’integrazione ufficiale BLUETTI 1.0.5.
+**Anteprima 0.5.1** per Elite 30 V2 (EL30V2) e Premium 30 V2 (PR30V2). Home Assistant riceve le misure tramite Wi-Fi. Il componente deriva in parte dall’integrazione ufficiale BLUETTI 1.0.5.
+
+## Storico compatto
+
+La modalità facoltativa **Configura → Storico → Riduci le scritture nello storico** concentra ora, ciclo e contatore dei campioni sulle entità diagnostiche. A parità di letture, nei test solo 2 delle 23 entità hanno aggiornato lo storico. Le variazioni reali, i controlli CRC e la soglia di 90 secondi restano attivi.
+
+L’opzione è disattivata per compatibilità. Prima di abilitarla, trasferisci i riferimenti a `last_successful_poll`, `report_cycle` e `valid_samples` dalle entità di misura alle entità diagnostiche. Per l’ora dell’ultima misura completa usa il sensore Ultima lettura valida. Le verifiche di freschezza dei singoli campi rimangono indipendenti.
 
 ## Uso locale e app BLUETTI
 

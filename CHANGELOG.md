@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-18 (preview)
+
+- Add opt-in compact history. Keep packet metadata on diagnostics and suppress repeated identical measurement events without reconnecting the station.
+- Retain the current proxy setting, entity IDs and independent field expiration.
+
 ## 0.5.0 — 2026-12-18 (preview)
 
 - Keep Wi-Fi readings local by default. Add an optional per-station app proxy with separate consent for data transmission and remote control. Traffic to BLUETTI uses TCP 18760 without TLS.

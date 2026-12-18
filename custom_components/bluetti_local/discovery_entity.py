@@ -49,7 +49,8 @@ class DiscoveredEntity:
 
     @property
     def extra_state_attributes(self):
-        return self._device.discovery.attributes(self._field.key)
+        attributes = self._device.discovery.attributes(self._field.key)
+        return self._device.measurement_attributes(attributes)
 
     async def async_added_to_hass(self):
         self._unsubscribe = self._device.discovery.subscribe(self.async_write_ha_state)

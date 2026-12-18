@@ -32,12 +32,13 @@ class BluettiData:
 
 
 def local_config(config):
-    return {k: v for k, v in config.items() if not k.startswith("cloud_")}
+    return {k: v for k, v in config.items() if not k.startswith("cloud_") and k != "compact_history"}
 
 
 async def async_setup_entry(hass, entry: ConfigEntry) -> bool:
     config = {**entry.data, **entry.options}
     device = BluettiDevice(config[CONF_SERIAL], config[CONF_NAME])
+    device.compact_history = entry.options.get("compact_history") is True
     previous = registered_device(dr.async_get(hass), entry.entry_id, device.device_id)
     if previous and previous.model in SUPPORTED_MODELS:
         device.model = previous.model
@@ -74,6 +75,11 @@ async def _async_options_updated(hass, entry):
     # Toggle only the station socket, keeping verified router rules in place.
     if local_config(new) == entry.runtime_data.local_config:
         entry.runtime_data.receiver.set_broker(approved_broker(entry.options))
+        device = entry.runtime_data.device
+        compact = entry.options.get("compact_history") is True
+        if compact != device.compact_history:
+            device.compact_history = compact
+            device.publish_updates()
         return
     entry.runtime_data.receiver.set_broker(None)
     if manager and (new.get(CONF_NETWORK_MODE, NETWORK_MANUAL) != NETWORK_AUTOMATIC or any(

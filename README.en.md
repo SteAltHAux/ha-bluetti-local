@@ -2,7 +2,13 @@
 
 [Documentazione italiana](README.md) · [Network setup](docs/network.md)
 
-**Preview 0.5.0** supports the Elite 30 V2 (EL30V2) and Premium 30 V2 (PR30V2). Home Assistant receives local Wi-Fi measurements. This integration is derived in part from BLUETTI 1.0.5 and uses its own `bluetti_local` domain.
+**Preview 0.5.1** supports the Elite 30 V2 (EL30V2) and Premium 30 V2 (PR30V2). Home Assistant receives local Wi-Fi measurements. This integration is derived in part from BLUETTI 1.0.5 and uses its own `bluetti_local` domain.
+
+## Compact history
+
+Use **Configure → History → Reduce history writes** to keep packet timestamps, cycles and counters on diagnostic entities. With identical repeated readings only 2 of 23 entities updated in the test. Actual value changes, CRC checks and the 90-second freshness rule remain active.
+
+This option is off by default for compatibility. Before enabling it, move references to `last_successful_poll`, `report_cycle` and `valid_samples` from measurement entities to diagnostics. Use Last valid sample for the timestamp of the last complete report. Each field still expires independently.
 
 ## Local use and the BLUETTI app
 

@@ -81,7 +81,8 @@
         "title": "BLUETTI Local Wi-Fi",
         "menu_options": {
           "local": "Rete e misure locali",
-          "app": "App BLUETTI e cloud"
+          "app": "App BLUETTI e cloud",
+          "history": "Storico"
         }
       },
       "app": {
@@ -97,6 +98,13 @@
         "data": {
           "cloud_broker": "Server BLUETTI della batteria",
           "allow_remote": "Autorizzo l’invio dei dati e i comandi remoti"
+        }
+      },
+      "history": {
+        "title": "Storico",
+        "description": "Mantieni ora, ciclo e contatore dei campioni sulle entità diagnostiche. Prima di attivare, sposta i riferimenti a questi attributi su Telemetria locale o Ultima lettura valida. Le misure e i controlli di validità restano invariati.",
+        "data": {
+          "compact_history": "Riduci le scritture nello storico"
         }
       }
     },

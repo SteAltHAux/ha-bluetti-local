@@ -69,7 +69,7 @@ class BluettiOutputSensor(BluettiBinarySensor):
 
     @property
     def extra_state_attributes(self):
-        return self._device.output_status_attributes
+        return self._device.measurement_attributes(self._device.output_status_attributes)
 
 
 class DiscoveredBinarySensor(DiscoveredEntity, BinarySensorEntity):

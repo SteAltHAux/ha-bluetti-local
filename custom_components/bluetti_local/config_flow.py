@@ -126,7 +126,16 @@ class BluettiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class BluettiOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["local", "app"])
+        return self.async_show_menu(step_id="init", menu_options=["local", "history", "app"])
+
+    async def async_step_history(self, user_input=None):
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            options["compact_history"] = user_input.get("compact_history") is True
+            return self.async_create_entry(title="", data=options)
+        return self.async_show_form(step_id="history", data_schema=vol.Schema({
+            vol.Required("compact_history", default=options.get("compact_history") is True): bool,
+        }))
 
     async def async_step_app(self, user_input=None):
         current = approved_broker(self.config_entry.options)

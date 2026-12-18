@@ -81,7 +81,8 @@
         "title": "BLUETTI Local Wi-Fi",
         "menu_options": {
           "local": "Local network and readings",
-          "app": "BLUETTI app and cloud"
+          "app": "BLUETTI app and cloud",
+          "history": "History"
         }
       },
       "app": {
@@ -97,6 +98,13 @@
         "data": {
           "cloud_broker": "Station’s BLUETTI server",
           "allow_remote": "I authorize data transmission and remote commands"
+        }
+      },
+      "history": {
+        "title": "History",
+        "description": "Keep per-sample timestamps, cycles and counters on diagnostic entities. Before enabling, move references to these attributes to Local telemetry or Last valid sample. Measurements and freshness checks stay unchanged.",
+        "data": {
+          "compact_history": "Reduce history writes"
         }
       }
     },

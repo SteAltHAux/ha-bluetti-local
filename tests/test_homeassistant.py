@@ -603,6 +603,47 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         for payload in full_reports(cycle):writer.write(publish(payload))
         await writer.drain();await asyncio.sleep(.05);await self.hass.async_block_till_done()
 
+    async def test_compact_history_preserves_samples_and_station_session(self):
+        await self.setup_entry()
+        receiver = self.entry.runtime_data.receiver
+        _, writer = await self.connect()
+        for cycle in (508, 509):
+            await self.send_profile(writer, cycle)
+        registry = entity_registry.async_get(self.hass)
+        rows = entity_registry.async_entries_for_config_entry(registry, self.entry.entry_id)
+        self.assertEqual(len(rows), 23)
+
+        def snapshot():
+            return {r.entity_id: self.hass.states.get(r.entity_id) for r in rows}
+
+        async def change(enabled):
+            options = self.hass.config_entries.options
+            flow = await options.async_init(self.entry.entry_id)
+            await options.async_configure(flow["flow_id"], {"next_step_id": "history"})
+            result = await options.async_configure(flow["flow_id"], {"compact_history": enabled})
+            self.assertEqual(result["type"], "create_entry")
+            await self.hass.async_block_till_done()
+            self.assertIs(receiver, self.entry.runtime_data.receiver)
+            self.assertIsNone(receiver.broker)
+
+        self.assertTrue(all("last_successful_poll" in v.attributes for v in snapshot().values()))
+        await change(True)
+        await self.send_profile(writer, 510)
+        before = snapshot()
+        for cycle in (511, 256, 257):
+            await self.send_profile(writer, cycle)
+        after = snapshot()
+        changed = {k for k in before if before[k].last_updated != after[k].last_updated}
+        diagnostic = {r.entity_id for r in rows if r.translation_key in ("local_connected", "last_valid_sample")}
+        self.assertEqual(len(diagnostic), 2)
+        self.assertEqual(changed, diagnostic)
+        self.assertEqual(receiver.device.valid_samples, 6)
+        for key, state in after.items():
+            self.assertTrue(state.attributes["validated_crc"])
+            self.assertEqual("report_cycle" in state.attributes, key in diagnostic)
+        await change(False)
+        self.assertTrue(all("last_successful_poll" in v.attributes for v in snapshot().values()))
+
     async def test_continuous_discovery_creates_all_supported_entities_without_reload(self):
         await self.setup_entry();_,writer=await self.connect()
         initial=entity_registry.async_entries_for_config_entry(entity_registry.async_get(self.hass),self.entry.entry_id)

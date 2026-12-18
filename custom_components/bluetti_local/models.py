@@ -36,6 +36,7 @@ class BluettiDevice:
         self.sn = serial
         self.name = name
         self.model = None
+        self.compact_history = False
         self.manufacturer = "Bluetti"
         self.states = [BluettiState(code, field, sensor_info={"sensorType": kind})
                        for code, field, kind in SENSORS]
@@ -126,6 +127,13 @@ class BluettiDevice:
         if (self.online != self._announced_online
                 or self.outputs_online != self._announced_outputs_online):
             self.publish_updates()
+
+    def measurement_attributes(self, attributes):
+        """Keep per-packet metadata on diagnostic entities in compact mode."""
+        if not self.compact_history:
+            return attributes
+        return {key: value for key, value in attributes.items()
+                if key not in {"last_successful_poll", "report_cycle", "valid_samples"}}
 
     @property
     def telemetry_attributes(self):

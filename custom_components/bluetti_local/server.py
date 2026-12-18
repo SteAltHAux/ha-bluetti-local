@@ -224,6 +224,7 @@ class LocalReceiver:
             "fresh_output_status_available": self.device.outputs_online,
             "rejected_connections": self.rejected_connections,
             "read_only": self.broker is None,
+            "compact_history": self.device.compact_history,
             "cloud_forwarding": self.broker is not None,
             "cloud": dict(self.device.cloud_status),
             "discovery": self.device.discovery.diagnostics,
