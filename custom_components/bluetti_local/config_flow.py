@@ -13,7 +13,7 @@ from homeassistant.helpers import selector
 from .const import (DOMAIN, MODEL, DEFAULT_PORT, DEFAULT_DNS_PORT, CONF_DNS_PORT,
                     CONF_DEVICE_IP, CONF_LISTEN_HOST, CONF_LISTEN_PORT, CONF_NAME, CONF_SERIAL,
                     CONF_NETWORK_MODE, CONF_INTERFACE, NETWORK_MANUAL, NETWORK_AUTOMATIC,
-                    NETWORK_DIRECT, CONF_DNS_SOURCE, DNS_BUILTIN, DNS_EXTERNAL)
+                    NETWORK_DIRECT, CONF_DNS_SOURCE, DNS_BUILTIN, DNS_EXTERNAL, CONF_CLOUD_PROXY)
 from .netfilter import NetworkError, RouterRules, capabilities
 
 
@@ -45,6 +45,7 @@ def validate_config(data):
         raise ValueError("Unsupported network mode")
     if mode==NETWORK_DIRECT and port!=DEFAULT_PORT:
         raise ValueError("Direct MQTT requires the firmware's port 18760")
+    result[CONF_CLOUD_PROXY] = bool(result.get(CONF_CLOUD_PROXY, False))
     return result
 
 
@@ -74,6 +75,7 @@ def schema(defaults=None, include_serial=True):
         vol.Required(CONF_DNS_PORT, default=defaults.get(CONF_DNS_PORT, DEFAULT_DNS_PORT)): vol.Any(53,vol.All(vol.Coerce(int),vol.Range(min=1024,max=65535))),
         vol.Optional(CONF_NETWORK_MODE, default=defaults.get(CONF_NETWORK_MODE, NETWORK_MANUAL)): selector.SelectSelector(
             selector.SelectSelectorConfig(options=[NETWORK_MANUAL, NETWORK_AUTOMATIC, NETWORK_DIRECT], translation_key="network_mode")),
+        vol.Optional(CONF_CLOUD_PROXY, default=bool(defaults.get(CONF_CLOUD_PROXY, False))): bool,
     }
     if include_serial:
         fields[vol.Required(CONF_SERIAL, description={"suggested_value": defaults.get(CONF_SERIAL, "")})] = str

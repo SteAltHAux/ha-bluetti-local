@@ -8,11 +8,12 @@
         "data": {
           "name": "Nome dispositivo",
           "device_ip": "Indirizzo IPv4 dell’UPS",
-          "serial": "Numero di serie dell’UPS, senza EL30V2",
+          "serial": "Numero di serie dell’UPS, senza EL30V2 / PR30V2",
           "listen_host": "Indirizzo IPv4 locale di Home Assistant",
           "listen_port": "Porta del ricevitore",
           "dns_port": "Porta DNS locale dell’UPS",
-          "network_mode": "Configurazione della rete"
+          "network_mode": "Configurazione di rete",
+          "cloud_proxy": "Inoltra il traffico al cloud BLUETTI (abilita l’app mobile)"
         }
       },
       "network": {
@@ -58,7 +59,8 @@
           "listen_host": "Indirizzo IPv4 locale di Home Assistant",
           "listen_port": "Porta del ricevitore",
           "dns_port": "Porta DNS locale dell’UPS",
-          "network_mode": "Configurazione della rete"
+          "network_mode": "Configurazione di rete",
+          "cloud_proxy": "Inoltra il traffico al cloud BLUETTI (abilita l’app mobile)"
         }
       },
       "network": {
@@ -133,6 +135,9 @@
       },
       "last_valid_sample": {
         "name": "Ultima lettura valida"
+      },
+      "last_cloud_external_request": {
+        "name": "Ultima richiesta cloud esterna"
       },
       "remaining_hours": {
         "name": "Tempo rimanente stimato"

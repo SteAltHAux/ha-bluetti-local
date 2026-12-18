@@ -1,4 +1,4 @@
-"""Known EL30V2 readable registers; no writable entities or inferred meanings.
+"""Known EL30V2 / PR30V2 readable registers; no writable entities or inferred meanings.
 
 Field formats independently implemented from the documented V2 register map
 (see provenance.json and NOTICE). Wire reports do not carry entity descriptions. Extending
@@ -6,6 +6,8 @@ support to unknown registers/models therefore requires a verified profile.
 """
 from dataclasses import dataclass
 import struct
+
+from .const import SUPPORTED_MODELS
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,7 @@ def decode_field(field, data, expected_serial):
             model = swapped.rstrip(b"\0").decode("ascii")
         except UnicodeDecodeError as exc:
             raise ValueError("invalid model") from exc
-        if model != "EL30V2":
+        if model not in SUPPORTED_MODELS:
             raise ValueError("unexpected model")
         return model
     if field.kind == "serial":

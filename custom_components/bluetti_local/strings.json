@@ -8,11 +8,12 @@
         "data": {
           "name": "Device name",
           "device_ip": "UPS IPv4 address",
-          "serial": "UPS serial number without EL30V2",
+          "serial": "UPS serial number without EL30V2 / PR30V2",
           "listen_host": "Home Assistant local IPv4 address",
           "listen_port": "Receiver port",
           "dns_port": "UPS local DNS port",
-          "network_mode": "Network setup"
+          "network_mode": "Network setup",
+          "cloud_proxy": "Forward traffic to BLUETTI cloud (enables mobile app control)"
         }
       },
       "network": {
@@ -58,7 +59,8 @@
           "listen_host": "Home Assistant local IPv4 address",
           "listen_port": "Receiver port",
           "dns_port": "UPS local DNS port",
-          "network_mode": "Network setup"
+          "network_mode": "Network setup",
+          "cloud_proxy": "Forward traffic to BLUETTI cloud (enables mobile app control)"
         }
       },
       "network": {
@@ -133,6 +135,9 @@
       },
       "last_valid_sample": {
         "name": "Last valid reading"
+      },
+      "last_cloud_external_request": {
+        "name": "Last external cloud request"
       },
       "remaining_hours": {
         "name": "Estimated time remaining"

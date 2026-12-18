@@ -10,7 +10,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform, EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 
-from .const import DOMAIN, CONF_NAME, CONF_SERIAL, CONF_DEVICE_IP, CONF_LISTEN_HOST, CONF_LISTEN_PORT, CONF_DNS_PORT, DEFAULT_DNS_PORT
+from .const import (DOMAIN, CONF_NAME, CONF_SERIAL, CONF_DEVICE_IP, CONF_LISTEN_HOST,
+                    CONF_LISTEN_PORT, CONF_DNS_PORT, DEFAULT_DNS_PORT, CONF_CLOUD_PROXY)
 from .models import BluettiDevice
 from .server import LocalReceiver
 from .network import RouterManager
@@ -33,7 +34,8 @@ async def async_setup_entry(hass, entry: ConfigEntry) -> bool:
     device = BluettiDevice(config[CONF_SERIAL], config[CONF_NAME])
     direct=config.get(CONF_NETWORK_MODE)==NETWORK_DIRECT
     receiver = LocalReceiver(hass, device, config[CONF_LISTEN_HOST], config[CONF_LISTEN_PORT], config[CONF_DEVICE_IP], config.get(CONF_DNS_PORT, DEFAULT_DNS_PORT),
-                             direct_dns=direct,external_dns=direct and config.get(CONF_DNS_SOURCE)==DNS_EXTERNAL)
+                             direct_dns=direct,external_dns=direct and config.get(CONF_DNS_SOURCE)==DNS_EXTERNAL,
+                             cloud_proxy=bool(config.get(CONF_CLOUD_PROXY, False)))
     try:
         await receiver.start()
     except OSError as exc:
