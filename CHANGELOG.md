@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.2-fork1] - 2026-12-18 (Community Fork by @SteAltHAux)
+## [0.4.2-fork.1] - 2026-12-18 (Community Fork by @SteAltHAux)
 
 ### Added
 - **Multi-Model Support (`EL30V2` & `PR30V2`)**: Automatic model detection from MQTT prelude and `SUB`/`PUB` topics with live Home Assistant device registry updates (`device_registry.async_update_device`), while preserving `MODEL = "EL30V2"` for upstream compatibility.
