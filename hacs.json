@@ -1,5 +1,5 @@
 {
   "name": "BLUETTI Local Wi-Fi (Elite 30 V2/Premium 30 V2 + Cloud through MITM proxy)",
   "render_readme": true,
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2026.10.4"
 }
