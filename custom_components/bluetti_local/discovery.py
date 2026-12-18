@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .const import STALE_SECONDS
+from .const import STALE_SECONDS, SUPPORTED_MODELS
 from .profile import FIELDS, PROFILE, decode_field
 from .protocol import _report_registers, cycle_is_newer
 
@@ -118,7 +118,9 @@ class Discovery:
     @property
     def diagnostics(self):
         # Keys/counts only: never include serial, raw payloads or field values.
-        return {"profile": "EL30V2", "known_readable_fields": len(FIELDS),
+        obs = self.observations.get("reported_model")
+        profile_name = obs.value if obs and obs.value else " / ".join(SUPPORTED_MODELS)
+        return {"profile": profile_name, "known_readable_fields": len(FIELDS),
                 "observed_fields": sorted(key for key, obs in self.observations.items() if obs.timestamp),
                 "confirmed_fields": sorted(self.confirmed),
                 "fresh_fields": sorted(key for key in self.confirmed if self.available(key)),

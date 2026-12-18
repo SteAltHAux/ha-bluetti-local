@@ -45,6 +45,8 @@ class BluettiDevice:
         self._connected = False
         self._announced_online = False
         self.last_successful_poll: datetime | None = None
+        self.last_cloud_external_request: datetime | None = None
+        self._last_cloud_external_notify: float | None = None
         self.report_cycle = None
         self.valid_samples = 0
         self.output_states = {name: None for name in OUTPUT_FIELD_MAP}
@@ -113,6 +115,13 @@ class BluettiDevice:
         self.valid_output_samples += 1
         # These reports never renew the numeric telemetry/watchdog timestamp.
         self.publish_updates()
+
+    def record_cloud_external_request(self):
+        now_mono = self._clock()
+        self.last_cloud_external_request = datetime.now(timezone.utc)
+        if self._last_cloud_external_notify is None or (now_mono - self._last_cloud_external_notify) >= 3.0:
+            self._last_cloud_external_notify = now_mono
+            self.publish_updates()
 
     def disconnect(self):
         self._connected = False

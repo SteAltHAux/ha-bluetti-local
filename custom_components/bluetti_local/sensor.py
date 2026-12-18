@@ -24,8 +24,10 @@ SENSOR_MAP = {
 
 async def async_setup_entry(hass, entry, async_add_entities):
     device = entry.runtime_data.device
-    async_add_entities([BluettiSensor(device, state, SENSOR_MAP[state.sensor_info["sensorType"]])
-                        for state in device.states] + [LastSampleSensor(device)])
+    async_add_entities(
+        [BluettiSensor(device, state, SENSOR_MAP[state.sensor_info["sensorType"]]) for state in device.states]
+        + [LastSampleSensor(device), LastCloudExternalRequestSensor(device)]
+    )
     setup_discovered_entities(hass, entry, async_add_entities, DiscoveredSensor, binary=False)
 
 
@@ -79,6 +81,27 @@ class LastSampleSensor(BluettiSensor):
     @property
     def native_value(self):
         return self._device.last_successful_poll
+
+    @property
+    def available(self):
+        return True
+
+
+class LastCloudExternalRequestSensor(BluettiSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, device):
+        from .models import BluettiState
+        super().__init__(
+            device,
+            BluettiState("last_cloud_external_request", "last_cloud_external_request"),
+            {"device_class": SensorDeviceClass.TIMESTAMP, "state_class": None, "unit": None},
+        )
+        self._attr_icon = "mdi:cloud-clock-outline"
+
+    @property
+    def native_value(self):
+        return self._device.last_cloud_external_request
 
     @property
     def available(self):

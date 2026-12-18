@@ -1,8 +1,8 @@
-"""EL30V2 read-only local MQTT protocol and validated telemetry decoder.
+"""EL30V2 / PR30V2 read-only local MQTT protocol and validated telemetry decoder.
 
 The register framing and map were verified against this device's passive capture.
 The V2 MQTT responses match an actual cloud reconnect capture byte for byte;
-the local endpoint was also tested successfully with that EL30V2.
+the local endpoint was also tested successfully with that EL30V2 / PR30V2.
 The receiver can only send transport acknowledgements, never MQTT publications
 or device register/control commands. Raw identities and credentials are not logged.
 """
@@ -13,6 +13,10 @@ import struct
 import time
 
 MAX_PACKET = 65536
+try:
+    from .const import SUPPORTED_MODELS
+except ImportError:
+    SUPPORTED_MODELS = ('EL30V2', 'PR30V2')
 FIELD_MAP = {
     'battery_pct': (102, 1),
     'dc_output_w': (140, 1),
@@ -25,7 +29,7 @@ OUTPUT_FIELD_MAP = {'ac_output_enabled': 2011, 'dc_output_enabled': 2012}
 
 
 def bootstrap_time():
-    """Wire timestamp used by the EL30V2 bootstrap service.
+    """Wire timestamp used by the EL30V2/PR30V2 bootstrap service.
 
     A read-only query with a synthetic identity confirmed that the vendor
     service sends Unix UTC minus eight hours. Warm MQTT reconnects skip this
@@ -74,7 +78,7 @@ def decode_report(payload):
 
 
 def decode_output_report(payload):
-    """Read the EL30V2 enable flags, never infer them from output power."""
+    """Read the EL30V2/PR30V2 enable flags, never infer them from output power."""
     cycle, start, count = _report_registers(payload)
     values = {}
     for name, address in OUTPUT_FIELD_MAP.items():
@@ -87,7 +91,7 @@ def decode_output_report(payload):
 
 
 def cycle_is_newer(cycle: int, previous: int) -> bool:
-    """Compare EL30V2 report cycles using half-range serial arithmetic.
+    """Compare EL30V2/PR30V2 report cycles using half-range serial arithmetic.
 
     In the 0x01xx report series the device rolls the low byte from
     0xff to 0x00 while keeping the prefix. Outside that series retain
@@ -154,12 +158,13 @@ def remaining_length(value):
 
 class Protocol:
     """Vendor prelude plus the transport subset needed for unsolicited reports."""
-    def __init__(self, on_sample, epoch=None, expected_iot=None, expected_serial=None, *, on_output_status=None, on_report=None):
+    def __init__(self, on_sample, epoch=None, expected_iot=None, expected_serial=None, *, on_output_status=None, on_report=None, on_model=None):
         self.buffer = bytearray()
         self.samples = Samples()
         self.on_sample = on_sample
         self.on_output_status = on_output_status
         self.on_report = on_report
+        self.on_model = on_model
         self.output_samples = Samples(fields=OUTPUT_FIELD_MAP, decoder=decode_output_report)
         self.epoch = epoch or bootstrap_time
         self.expected_iot = expected_iot
@@ -167,7 +172,15 @@ class Protocol:
         self.iot_seen = False
         self.mqtt_seen = False
         self.model_seen = False
+        self.detected_model = None
         self.publish_count = 0
+
+    def _set_model(self, model):
+        self.model_seen = True
+        if self.detected_model != model:
+            self.detected_model = model
+            if self.on_model is not None:
+                self.on_model(model)
 
     def feed(self, incoming):
         self.buffer.extend(incoming)
@@ -192,11 +205,12 @@ class Protocol:
                     replies.append(b'\x00\x01\x00\x04' + self.epoch().to_bytes(4, 'big'))
                 elif kind == 2 and self.mqtt_seen:
                     name = body.decode('ascii')
-                    if not name.startswith('EL30V2&'):
+                    model = next((m for m in SUPPORTED_MODELS if name.startswith(f'{m}&')), None)
+                    if model is None:
                         raise ValueError('unexpected model')
                     if self.expected_serial is not None and name.split('&', 1)[1] != self.expected_serial:
                         raise ValueError('unexpected device')
-                    self.model_seen = True
+                    self._set_model(model)
                     replies.append(b'\x00\x02\x00\x01\x01')
                 else:
                     raise ValueError('vendor prelude order')
@@ -226,7 +240,7 @@ class Protocol:
             body = bytes(self.buffer[header:header + length])
             del self.buffer[:header + length]
             if kind == 1:
-                # The actual EL30V2 reconnects with standard MQTT directly.
+                # The actual EL30V2/PR30V2 reconnects with standard MQTT directly.
                 # The older AC300 vendor prelude is optional, not a prerequisite.
                 if self.mqtt_seen or flags != 0 or len(body) < 12 or body[:7] != b'\x00\x04MQTT\x04':
                     raise ValueError('unsupported MQTT connection')
@@ -262,8 +276,10 @@ class Protocol:
                         raise ValueError('invalid subscription length')
                     topic = body[position:position + size]
                     position += size
-                    if self.expected_serial is not None and topic == ('SUB/EL30V2/' + self.expected_serial).encode():
-                        self.model_seen = True
+                    if self.expected_serial is not None:
+                        model = next((m for m in SUPPORTED_MODELS if topic == f'SUB/{m}/{self.expected_serial}'.encode()), None)
+                        if model is not None:
+                            self._set_model(model)
                     qos = body[position]
                     position += 1
                     if qos > 2:
@@ -278,10 +294,10 @@ class Protocol:
                     raise ValueError('topic size')
                 topic = body[2:2 + topic_size]
                 if self.expected_serial is not None:
-                    expected = ('PUB/EL30V2/' + self.expected_serial).encode()
-                    if topic != expected:
+                    model = next((m for m in SUPPORTED_MODELS if topic == f'PUB/{m}/{self.expected_serial}'.encode()), None)
+                    if model is None:
                         raise ValueError('unexpected report topic')
-                    self.model_seen = True
+                    self._set_model(model)
                 elif not self.model_seen:
                     raise ValueError('unidentified report model')
                 position = 2 + topic_size

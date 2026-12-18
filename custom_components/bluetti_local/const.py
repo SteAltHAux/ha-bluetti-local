@@ -3,6 +3,7 @@
 DOMAIN = "bluetti_local"
 INTEGRATION_NAME = "BLUETTI Local Wi-Fi"
 MODEL = "EL30V2"
+SUPPORTED_MODELS = ("EL30V2", "PR30V2")
 DEFAULT_PORT = 18760
 DEFAULT_DNS_PORT = 25354
 STALE_SECONDS = 90
@@ -20,6 +21,7 @@ NETWORK_DIRECT = "direct_dns"
 CONF_DNS_SOURCE = "dns_source"
 DNS_BUILTIN = "builtin"
 DNS_EXTERNAL = "external"
+CONF_CLOUD_PROXY = "cloud_proxy"
 
 # Function codes are kept from the official entity model where applicable.
 SENSORS = (
