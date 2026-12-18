@@ -2,6 +2,16 @@
 
 [Italian README](../README.md) · [English README](../README.en.md)
 
+## Optional app proxy in 0.5.0
+
+All network modes start locally. A separate options flow enables bidirectional forwarding for a single station. Keep its LAN IP reserved. The HA host must resolve the chosen broker through its own trusted DNS. Scope local rewrites to the UPS. Private, loopback and other non-public IPv4 answers cause local fallback. No public DNS service is hardcoded. The remote port stays TCP 18760 even when the local listening port is different.
+
+Select the broker matching the station's existing region from `iotde.bluettipower.com`, `iotus.bluettipower.com` and `iot.bluettipower.com`. Check the station's normal DNS records on your own resolver if unsure. The gateway names are only used by local DNS. No broker is selected automatically.
+
+This experimental path uses the original device protocol without TLS. It carries device authentication, measurements and commands. DNS and the IP address alone cannot authenticate a server. Leave it off unless you accept this risk. For a strict local installation, deny WAN access for the UPS on the router as well. Keep the receiver private to your LAN.
+
+Inspect `receiver.cloud` in downloaded diagnostics. The `state` field uses `off`, `waiting`, `connecting`, `connected` (broker accepted the MQTT connection) and `local_fallback`. The latter keeps local readings and retries the cloud only at the next station session. An unanswered transport acknowledgement times out after five seconds. The last valid sample sensor includes proxy state and last incoming publication time when enabled. A publication may be automated and does not establish that a person used the app.
+
 ## Validated topology
 
 The working topology runs **Home Assistant Container with host networking on the same Linux router that receives the UPS's Wi-Fi traffic**. The receiver binds to that router's LAN IPv4 address. Its source-IP restriction expects the UPS's reserved address to remain visible.
@@ -104,6 +114,6 @@ The receiver exposes no AC/DC or power-control commands. Host shutdown automatio
 
 ## Direct DNS instead of router redirects
 
-See the Direct DNS instructions in both READMEs. Existing resolvers can rewrite the four names to the HA host. Alternatively, built-in DNS binds UDP/TCP 53 and is assigned only to the UPS via a dedicated DHCP setting. Never use that restricted listener as the whole LAN resolver. Direct mode uses fixed TCP port 18760 and requires neither DNAT nor NET_ADMIN. DNS rewrites alone do not block unrelated Internet traffic.
+See the Direct DNS instructions in both READMEs. Existing resolvers can rewrite the five names to the HA host. Alternatively, built-in DNS binds UDP/TCP 53 and is assigned only to the UPS via a dedicated DHCP setting. Never use that restricted listener as the whole LAN resolver. Direct mode uses fixed TCP port 18760 and requires neither DNAT nor NET_ADMIN. DNS rewrites alone do not block unrelated Internet traffic.
 
 `sudo unshare --net python3 tools/test-linux-offline.py` tests a synthetic UPS, a separate HA host, another LAN client and an isolated WAN. It checks actual direct DNS/MQTT, reconnection, unrelated-client access and ordinary IPv4/IPv6 UDP/TCP traffic remaining available. No physical UPS, production LAN or Internet is accessed.

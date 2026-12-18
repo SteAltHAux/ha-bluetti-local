@@ -68,12 +68,12 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.entry.state.value,'loaded')
         return self.entry
 
-    async def connect(self):
+    async def connect(self, model="EL30V2"):
         reader,writer=await asyncio.open_connection('127.0.0.1',self.config['listen_port'])
         self.connections.append(writer)
         writer.write(connect_packet());await writer.drain()
         self.assertEqual(await asyncio.wait_for(reader.readexactly(4),2),b'\x20\x02\x00\x00')
-        topic=b'SUB/EL30V2/123456789'
+        topic=f'SUB/{model}/123456789'.encode()
         writer.write(packet(0x82,b'\x00\x01'+len(topic).to_bytes(2,'big')+topic+b'\x00'))
         await writer.drain()
         self.assertEqual(await asyncio.wait_for(reader.readexactly(5),2),bytes.fromhex('9003000100'))
@@ -82,6 +82,314 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
     async def send_sample(self,writer,cycle=1):
         writer.write(publish(report(cycle=cycle))+publish(report(cycle=cycle,start=1300,values={1314:2381})))
         await writer.drain();await asyncio.sleep(.05);await self.hass.async_block_till_done()
+
+    async def app_option(self, enabled, *, confirm=True):
+        from custom_components.bluetti_local.cloud import BROKERS
+        options = self.hass.config_entries.options
+        menu = await options.async_init(self.entry.entry_id)
+        self.assertEqual(menu["type"], "menu", menu)
+        form = await options.async_configure(menu["flow_id"], {"next_step_id": "app"})
+        self.assertEqual(form["step_id"], "app")
+        result = await options.async_configure(form["flow_id"], {"cloud_proxy": enabled})
+        if enabled:
+            self.assertEqual(result["step_id"], "consent")
+            result = await options.async_configure(result["flow_id"], {
+                "cloud_broker": BROKERS[0], "allow_remote": confirm})
+            if not confirm:
+                self.assertEqual(result["errors"]["base"], "consent_required")
+                options.async_abort(result["flow_id"])
+                return
+        self.assertEqual(result["type"], "create_entry", result)
+        await self.hass.async_block_till_done()
+
+    async def test_explicit_proxy_consent_and_revocation(self):
+        from custom_components.bluetti_local.cloud import BROKERS, read_frame
+        await self.setup_entry()
+        receiver = self.entry.runtime_data.receiver
+        with patch("custom_components.bluetti_local.cloud.open_broker") as open_cloud:
+            await self.app_option(True, confirm=False)
+            await self.connect()
+            self.assertIsNone(receiver.broker)
+            open_cloud.assert_not_awaited()
+            await self.app_option(True)
+            self.assertIs(self.entry.runtime_data.receiver, receiver)
+            self.assertEqual(receiver.broker, BROKERS[0])
+            open_cloud.assert_not_awaited()
+            remote = asyncio.Queue()
+            listener = await asyncio.start_server(
+                lambda r,w: remote.put_nowait((r,w)), "127.0.0.1", 0)
+            try:
+                open_cloud.return_value = await asyncio.open_connection(
+                    "127.0.0.1", listener.sockets[0].getsockname()[1])
+                upstream, broker = await asyncio.wait_for(remote.get(), 2)
+                self.connections.append(broker)
+                reader, writer = await asyncio.open_connection("127.0.0.1", self.config["listen_port"])
+                self.connections.append(writer)
+                writer.write(connect_packet())
+                self.assertEqual(await asyncio.wait_for(read_frame(upstream),2), connect_packet())
+                broker.write(bytes.fromhex("2002"))
+                await broker.drain()
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), .04)
+                broker.write(bytes.fromhex("0000"))
+                self.assertEqual(await asyncio.wait_for(read_frame(reader),2), bytes.fromhex("20020000"))
+                await self.send_sample(writer)
+                self.assertEqual(await asyncio.wait_for(read_frame(upstream),2), publish(report()))
+                await asyncio.wait_for(read_frame(upstream),2)
+                self.assertTrue(receiver.device.online)
+                self.assertEqual(receiver.diagnostics["cloud"]["state"],"connected")
+                msg = packet(0x30, b"\x00\x03app"+b"test"*40)
+                broker.write(msg[:2])
+                await asyncio.sleep(.02)
+                broker.write(msg[2:]+msg)
+                self.assertEqual(await asyncio.wait_for(read_frame(reader),2),msg)
+                self.assertEqual(await asyncio.wait_for(read_frame(reader),2),msg)
+                self.assertEqual(receiver.diagnostics["cloud"]["publications"],2)
+                self.assertIsNotNone(receiver.diagnostics["cloud"]["last_publication"])
+                await self.app_option(False)
+                self.assertEqual(await asyncio.wait_for(upstream.read(),2),b"")
+                self.assertEqual(await asyncio.wait_for(reader.read(),2),b"")
+                self.assertIsNone(receiver.broker)
+                self.assertFalse(receiver.diagnostics["cloud_forwarding"])
+                self.assertIs(self.entry.runtime_data.receiver, receiver)
+                _, local = await self.connect()
+                await self.send_sample(local,2)
+                self.assertTrue(receiver.device.online)
+                open_cloud.assert_awaited_once_with(BROKERS[0])
+            finally:
+                listener.close()
+                listener.close_clients()
+                await asyncio.wait_for(listener.wait_closed(), 2)
+
+    async def test_silent_cloud_falls_back_without_replaying(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        receiver = self.entry.runtime_data.receiver
+        cloud_reader = asyncio.StreamReader()
+        cloud_writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+        with patch("custom_components.bluetti_local.cloud.open_broker",
+                   return_value=(cloud_reader,cloud_writer)) as opener, \
+                patch("custom_components.bluetti_local.cloud.TIMEOUT", .1):
+            reader, writer = await self.connect()
+            await self.send_sample(writer)
+            self.assertTrue(receiver.device.online)
+            self.assertEqual(receiver.diagnostics["cloud"]["state"],"local_fallback")
+            writer.write(bytes.fromhex("c000"))
+            self.assertEqual(await asyncio.wait_for(reader.readexactly(2),2),bytes.fromhex("d000"))
+            cloud_writer.write.assert_called_once_with(connect_packet())
+            cloud_writer.close.assert_called()
+            opener.assert_awaited_once()
+
+    async def test_cloud_loss_preserves_local_measurements(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        await self.hass.config_entries.async_reload(self.entry.entry_id)
+        await self.hass.async_block_till_done()
+        receiver = self.entry.runtime_data.receiver
+        cloud_reader = asyncio.StreamReader()
+        cloud_reader.feed_data(bytes.fromhex("20020000"))
+        cloud_reader.feed_eof()
+        cloud_writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+        with patch("custom_components.bluetti_local.cloud.open_broker",
+                   return_value=(cloud_reader,cloud_writer)) as opener:
+            _,writer = await self.connect()
+            await self.send_sample(writer)
+            self.assertTrue(receiver.device.online)
+            self.assertEqual(receiver.diagnostics["cloud"]["state"],"local_fallback")
+            opener.assert_awaited_once()
+
+    async def test_offline_broker_and_local_reconfiguration(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        with patch("custom_components.bluetti_local.cloud.open_broker",
+                   side_effect=OSError()) as opener:
+            _,writer = await self.connect()
+            await self.send_sample(writer)
+            self.assertTrue(self.entry.runtime_data.device.online)
+            options = self.hass.config_entries.options
+            menu = await options.async_init(self.entry.entry_id)
+            form = await options.async_configure(menu["flow_id"], {"next_step_id":"local"})
+            data = {k:v for k,v in self.config.items() if k!="serial"}
+            result = await options.async_configure(form["flow_id"], data)
+            self.assertEqual(result["type"], "create_entry", result)
+            await self.hass.async_block_till_done()
+            self.assertIsNone(self.entry.runtime_data.receiver.broker)
+            await self.connect()
+            opener.assert_awaited_once()
+
+    async def test_revocation_cancels_pending_connection(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def open_slow(host):
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                cancelled.set()
+
+        with patch("custom_components.bluetti_local.cloud.open_broker", side_effect=open_slow) as opener:
+            reader, writer = await asyncio.open_connection("127.0.0.1", self.config["listen_port"])
+            self.connections.append(writer)
+            writer.write(connect_packet())
+            await asyncio.wait_for(started.wait(), 2)
+            await self.app_option(False)
+            await asyncio.wait_for(cancelled.wait(), 2)
+            self.assertEqual(await asyncio.wait_for(reader.read(),2), b"")
+            await self.connect()
+            opener.assert_awaited_once()
+
+    async def test_rejected_cloud_ack_stays_local(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        upstream = asyncio.StreamReader()
+        upstream.feed_data(bytes.fromhex("20020005"))
+        writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+        with patch("custom_components.bluetti_local.cloud.open_broker", return_value=(upstream,writer)):
+            _, station = await self.connect()
+            await self.send_sample(station)
+            receiver = self.entry.runtime_data.receiver
+            self.assertTrue(receiver.device.online)
+            self.assertEqual(receiver.diagnostics["cloud"]["state"], "local_fallback")
+            writer.close.assert_called()
+
+    async def test_invalid_first_frame_never_opens_broker(self):
+        await self.setup_entry()
+        await self.app_option(True)
+        with patch("custom_components.bluetti_local.cloud.open_broker") as opener:
+            reader, writer = await asyncio.open_connection("127.0.0.1", self.config["listen_port"])
+            self.connections.append(writer)
+            writer.write(bytes.fromhex("1000"))
+            self.assertEqual(await asyncio.wait_for(reader.read(),2), b"")
+            opener.assert_not_awaited()
+
+    async def test_premium_registry_reload_and_private_diagnostics(self):
+        import json
+        from custom_components.bluetti_local.diagnostics import async_get_config_entry_diagnostics
+        from test_discovery import full_reports
+
+        await self.setup_entry()
+        original_id = self.entry.unique_id
+        reader, writer = await self.connect("PR30V2")
+        with patch("asyncio.open_connection", new_callable=AsyncMock) as outbound:
+            for cycle in (511, 256):
+                for payload in full_reports(cycle, "PR30V2"):
+                    writer.write(publish(payload, "PR30V2"))
+            await writer.drain()
+            await asyncio.sleep(.1)
+            await self.hass.async_block_till_done()
+            outbound.assert_not_called()
+        self.assertEqual(self.entry.runtime_data.device.valid_samples, 2)
+        registry = device_registry.async_get(self.hass)
+        rows = device_registry.async_entries_for_config_entry(registry, self.entry.entry_id)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].model, "PR30V2")
+        def ids():
+            return {r.unique_id: r.entity_id for r in entity_registry.async_entries_for_config_entry(
+                entity_registry.async_get(self.hass), self.entry.entry_id)}
+        before = ids()
+        self.assertEqual(len(before), 23)
+        diag = await async_get_config_entry_diagnostics(self.hass, self.entry)
+        manifest = json.loads(Path("/audit/custom_components/bluetti_local/manifest.json").read_text())
+        self.assertEqual(diag["integration_version"], manifest["version"])
+        self.assertEqual(diag["model"], "PR30V2")
+        self.assertEqual(diag["receiver"]["discovery"]["profile"], "PR30V2")
+        self.assertTrue(diag["receiver"]["read_only"])
+        self.assertFalse(diag["receiver"]["cloud_forwarding"])
+        self.assertNotIn(self.config["serial"], json.dumps(diag))
+        self.assertNotIn(self.config["device_ip"], json.dumps(diag))
+        self.assertTrue(await self.hass.config_entries.async_reload(self.entry.entry_id))
+        await self.hass.async_block_till_done()
+        self.assertEqual(self.entry.unique_id, original_id)
+        self.assertEqual(self.entry.runtime_data.device.model, "PR30V2")
+        self.assertEqual(before, ids())
+        self.assertEqual(registry.async_get(rows[0].id).model, "PR30V2")
+
+    async def test_registry_lookup_is_scoped_on_old_and_new_home_assistant(self):
+        from custom_components.bluetti_local.server import registered_device
+        identifier = (DOMAIN, self.config["serial"])
+        row = SimpleNamespace(identifiers={identifier})
+        registry = Mock()
+        registry.async_get_device_by_identifier.return_value = row
+        self.assertIs(registered_device(registry, "entry-a", identifier[1]), row)
+        registry.async_get_device_by_identifier.assert_called_once_with(identifier, "entry-a")
+        registry.async_get_device.assert_not_called()
+        legacy = SimpleNamespace()
+        with patch.object(device_registry, "async_entries_for_config_entry", return_value=[row]) as entries:
+            self.assertIs(registered_device(legacy, "entry-a", identifier[1]), row)
+            entries.assert_called_once_with(legacy, "entry-a")
+            self.assertIsNone(registered_device(legacy, "entry-a", "999999999"))
+
+    async def test_prefixed_serial_cannot_duplicate_an_existing_entry(self):
+        await self.setup_entry()
+        data = dict(self.config, serial="pr30v2 123456789", listen_port=free_port())
+        flow = await self.hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}, data=data)
+        self.assertEqual(flow["type"], "abort")
+        self.assertEqual(flow["reason"], "already_configured")
+
+    async def test_local_lifecycle_needs_no_external_connections(self):
+        from ipaddress import ip_address
+        from test_discovery import full_reports
+
+        unexpected = []
+        def check(address):
+            if isinstance(address, tuple):
+                try:
+                    if ip_address(address[0]).is_loopback:
+                        return
+                except ValueError:
+                    pass
+                unexpected.append("external network operation")
+                raise AssertionError("Unexpected external network operation")
+
+        def guard(method):
+            def checked(sock, *args, **kwargs):
+                if sock.family in (socket.AF_INET, socket.AF_INET6):
+                    check(args[-1])
+                return method(sock, *args, **kwargs)
+            return checked
+
+        with contextlib.ExitStack() as stack:
+            for method in ("connect", "connect_ex", "sendto"):
+                stack.enter_context(patch.object(socket.socket, method, guard(getattr(socket.socket, method))))
+            self.config["serial"] = "PR30V2123456789"
+            await self.setup_entry()
+            self.assertEqual(self.entry.data["serial"], "123456789")
+            for model in ("PR30V2", "EL30V2"):
+                _, writer = await self.connect(model)
+                for data in full_reports(1, model):
+                    writer.write(publish(data, model))
+                await writer.drain()
+                await asyncio.sleep(.06)
+                await self.hass.async_block_till_done()
+                device = self.entry.runtime_data.device
+                self.assertEqual(device.model, model)
+                self.assertTrue(device.online)
+                self.assertTrue(device.telemetry_attributes["read_only"])
+                self.assertFalse(self.entry.runtime_data.receiver.diagnostics["cloud_forwarding"])
+                writer.close()
+                await writer.wait_closed()
+                await asyncio.sleep(.05)
+                self.assertFalse(device.online)
+            self.assertTrue(await self.hass.config_entries.async_reload(self.entry.entry_id))
+            await self.hass.async_block_till_done()
+            self.assertTrue(await self.hass.config_entries.async_unload(self.entry.entry_id))
+        self.assertEqual(unexpected, [])
+
+    async def test_model_mismatch_disconnects_without_publishing_a_mixed_sample(self):
+        await self.setup_entry()
+        reader, writer = await self.connect("EL30V2")
+        writer.write(publish(report()) + publish(report(start=1300, values={1314: 2300}), "PR30V2"))
+        await writer.drain()
+        self.assertEqual(await asyncio.wait_for(reader.read(1), 2), b"")
+        self.assertEqual(self.entry.runtime_data.device.valid_samples, 0)
+        self.assertFalse(self.entry.runtime_data.device.online)
+        _, writer = await self.connect()
+        await self.send_sample(writer, 2)
+        self.assertTrue(self.entry.runtime_data.device.online)
 
     async def test_setup_creates_only_monitoring_entities(self):
         await self.setup_entry()
@@ -182,6 +490,16 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
             accepted=await self.hass.config_entries.flow.async_configure(flow['flow_id'],{'interface':'eth0','confirm':True})
             self.assertEqual(accepted['type'],'create_entry')
             await self.hass.async_block_till_done();manager.start.assert_awaited_once()
+
+            self.entry = self.hass.config_entries.async_entries(DOMAIN)[0]
+            receiver = self.entry.runtime_data.receiver
+            await self.app_option(True)
+            self.assertIsNotNone(receiver.broker)
+            await self.app_option(False)
+            self.assertIsNone(receiver.broker)
+            self.assertIs(self.entry.runtime_data.receiver, receiver)
+            manager.stop.assert_not_awaited()
+            manager.start.assert_awaited_once()
 
     async def test_automatic_network_reports_missing_permissions_without_applying_rules(self):
         with patch('custom_components.bluetti_local.config_flow.capabilities',return_value={'supported':False,'reason':'net_admin_required'}), \

@@ -23,3 +23,9 @@ with the MIT-licensed bluetti-bt-lib model profile:
 https://github.com/Patrick762/bluetti-bt-lib/blob/main/bluetti_bt_lib/devices/el30v2.py
 The local profile decoder/discovery implementation is independent; no reference
 classes are copied and no Bluetooth library is required at runtime.
+
+Ukrainian localization adapted from SteAltHAux, PR #3 (MIT).
+PR30V2 and optional app support build on that proposal.
+US broker hostname contributed by stone-rob, PR #2.
+https://github.com/citroale90/ha-bluetti-local/pull/3
+https://github.com/citroale90/ha-bluetti-local/pull/2

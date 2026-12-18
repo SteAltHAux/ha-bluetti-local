@@ -4,11 +4,11 @@
     "step": {
       "user": {
         "title": "Connect BLUETTI on your local network",
-        "description": "Read-only local monitoring. Automatic: Home Assistant on the Linux router. Direct DNS: LAN connection through local DNS, including a separate Home Assistant host; requires router DNS/DHCP setup. Manual: keep the existing router path. No cloud account or Bluetooth.",
+        "description": "Local and read-only. Measurements stay on your LAN. This integration sends no telemetry to BLUETTI or third parties. Use Automatic on a Linux router, Direct DNS with a local resolver, or Manual with existing routing rules. You can enable the optional cloud proxy later in the integration options.",
         "data": {
           "name": "Device name",
           "device_ip": "UPS IPv4 address",
-          "serial": "UPS serial number without EL30V2",
+          "serial": "UPS serial number with or without the EL30V2 or PR30V2 prefix",
           "listen_host": "Home Assistant local IPv4 address",
           "listen_port": "Receiver port",
           "dns_port": "UPS local DNS port",
@@ -16,8 +16,8 @@
         }
       },
       "network": {
-        "title": "Configure this UPS\u2019s network",
-        "description": "Home Assistant must run on the UPS\u2019s Linux router. Three redirects are scoped to {device_ip} and {receiver_ip}. Two fresh reports are required within three minutes. Stop, reload, disable or removal deletes its rules. No permanent Internet block or AC/DC commands.",
+        "title": "Configure this UPS’s network",
+        "description": "Home Assistant must run on the UPS’s Linux router. Three redirects are scoped to {device_ip} and {receiver_ip}. Two fresh reports are required within three minutes. Stop, reload, disable or removal deletes its rules. No permanent Internet block or AC/DC commands.",
         "data": {
           "interface": "Incoming UPS LAN interface",
           "confirm": "I confirm the topology and UPS-only rules"
@@ -25,7 +25,7 @@
       },
       "direct_dns": {
         "title": "Direct DNS and LAN connection",
-        "description": "UPS {device_ip} must resolve the four BLUETTI names to {receiver_ip} and connect on port 18760. Choose an existing local resolver or built-in DNS on port 53. The built-in listener serves only this UPS: assign it only to that device via DHCP, without a router DNS proxy. With an external resolver, rewrite iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com and iotde.bluettipower.com. The MQTT receiver is inside the integration. No permanent Internet block is created.",
+        "description": "UPS {device_ip} must resolve the five BLUETTI names to {receiver_ip} and connect on port 18760. Choose an existing local resolver or built-in DNS on port 53. The built-in listener serves only this UPS: assign it only to that device via DHCP, without a router DNS proxy. With an external resolver, rewrite iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com, iotus.bluettipower.com and iotde.bluettipower.com. The MQTT receiver is inside the integration. No permanent Internet block is created.",
         "data": {
           "dns_source": "DNS source",
           "confirm_dns": "I configured DNS/DHCP so this UPS connects to the local receiver"
@@ -49,9 +49,25 @@
   },
   "options": {
     "step": {
-      "init": {
+      "network": {
+        "title": "Configure this UPS’s network",
+        "description": "Home Assistant must run on the UPS’s Linux router. Three redirects are scoped to {device_ip} and {receiver_ip}. Two fresh reports are required within three minutes. Stop, reload, disable or removal deletes its rules. No permanent Internet block or AC/DC commands.",
+        "data": {
+          "interface": "Incoming UPS LAN interface",
+          "confirm": "I confirm the topology and UPS-only rules"
+        }
+      },
+      "direct_dns": {
+        "title": "Direct DNS and LAN connection",
+        "description": "UPS {device_ip} must resolve the five BLUETTI names to {receiver_ip} and connect on port 18760. Choose an existing local resolver or built-in DNS on port 53. The built-in listener serves only this UPS: assign it only to that device via DHCP, without a router DNS proxy. With an external resolver, rewrite iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com, iotus.bluettipower.com and iotde.bluettipower.com. The MQTT receiver is inside the integration. No permanent Internet block is created.",
+        "data": {
+          "dns_source": "DNS source",
+          "confirm_dns": "I configured DNS/DHCP so this UPS connects to the local receiver"
+        }
+      },
+      "local": {
         "title": "BLUETTI local connection",
-        "description": "Read-only local monitoring. Automatic: Home Assistant on the Linux router. Direct DNS: LAN connection through local DNS, including a separate Home Assistant host; requires router DNS/DHCP setup. Manual: keep the existing router path. No cloud account or Bluetooth.",
+        "description": "Saving network settings turns off any active proxy. Local and read-only. Measurements stay on your LAN. This integration sends no telemetry to BLUETTI or third parties. Use Automatic on a Linux router, Direct DNS with a local resolver, or Manual with existing routing rules.",
         "data": {
           "name": "Device name",
           "device_ip": "UPS IPv4 address",
@@ -61,20 +77,26 @@
           "network_mode": "Network setup"
         }
       },
-      "network": {
-        "title": "Configure this UPS\u2019s network",
-        "description": "Home Assistant must run on the UPS\u2019s Linux router. Three redirects are scoped to {device_ip} and {receiver_ip}. Two fresh reports are required within three minutes. Stop, reload, disable or removal deletes its rules. No permanent Internet block or AC/DC commands.",
-        "data": {
-          "interface": "Incoming UPS LAN interface",
-          "confirm": "I confirm the topology and UPS-only rules"
+      "init": {
+        "title": "BLUETTI Local Wi-Fi",
+        "menu_options": {
+          "local": "Local network and readings",
+          "app": "BLUETTI app and cloud"
         }
       },
-      "direct_dns": {
-        "title": "Direct DNS and LAN connection",
-        "description": "UPS {device_ip} must resolve the four BLUETTI names to {receiver_ip} and connect on port 18760. Choose an existing local resolver or built-in DNS on port 53. The built-in listener serves only this UPS: assign it only to that device via DHCP, without a router DNS proxy. With an external resolver, rewrite iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com and iotde.bluettipower.com. The MQTT receiver is inside the integration. No permanent Internet block is created.",
+      "app": {
+        "title": "BLUETTI app and cloud",
+        "description": "Off by default. When off, the integration operates locally and sends no external telemetry. The router controls the battery’s Internet access. Switching modes reconnects the station.",
         "data": {
-          "dns_source": "DNS source",
-          "confirm_dns": "I configured DNS/DHCP so this UPS connects to the local receiver"
+          "cloud_proxy": "Enable the Wi-Fi proxy for the BLUETTI app"
+        }
+      },
+      "consent": {
+        "title": "Authorize cloud access",
+        "description": "Wi-Fi traffic from {device_ip} also goes to BLUETTI over TCP 18760 without TLS encryption. This includes identifiers, authentication and measurements. The app can send commands, including output changes. Home Assistant continues reading over Wi-Fi. Select only your battery’s server. Permission persists across restarts until disabled.",
+        "data": {
+          "cloud_broker": "Station’s BLUETTI server",
+          "allow_remote": "I authorize data transmission and remote commands"
         }
       }
     },
@@ -87,21 +109,22 @@
       "kernel_too_old": "Automatic routing requires Linux 4.18 or later.",
       "network_confirmation_required": "Explicit confirmation of the topology and rules is required.",
       "invalid_router_network": "Check the incoming interface and local receiver address.",
-      "direct_dns_confirmation_required": "Confirm the DNS/DHCP configuration first."
+      "direct_dns_confirmation_required": "Confirm the DNS/DHCP configuration first.",
+      "consent_required": "Enabling the proxy requires explicit permission."
     }
   },
   "selector": {
     "network_mode": {
       "options": {
-        "manual": "Manual \u2014 router already configured",
-        "automatic": "Automatic \u2014 Home Assistant on Linux router",
-        "direct_dns": "Direct DNS \u2014 Home Assistant on a separate host"
+        "manual": "Manual — router already configured",
+        "automatic": "Automatic — Home Assistant on Linux router",
+        "direct_dns": "Direct DNS — Home Assistant on a separate host"
       }
     },
     "dns_source": {
       "options": {
-        "external": "Existing local DNS \u2014 Pi-hole / AdGuard Home / router",
-        "builtin": "Built-in DNS \u2014 port 53, assigned only to this UPS"
+        "external": "Existing local DNS — Pi-hole / AdGuard Home / router",
+        "builtin": "Built-in DNS — port 53, assigned only to this UPS"
       }
     }
   },

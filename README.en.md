@@ -2,13 +2,31 @@
 
 [Documentazione italiana](README.md) · [Network setup](docs/network.md)
 
-Read-only, local Wi-Fi telemetry for the **BLUETTI Elite 30 V2 (EL30V2)**. No cloud account or Bluetooth connection is required by this integration. It is derived in part from the official BLUETTI integration, with a separate `bluetti_local` domain and an independently implemented local transport.
+**Preview 0.5.0** supports the Elite 30 V2 (EL30V2) and Premium 30 V2 (PR30V2). Home Assistant receives local Wi-Fi measurements. This integration is derived in part from BLUETTI 1.0.5 and uses its own `bluetti_local` domain.
 
-**Preview release 0.4.2.** The EL30V2 sends a report about every 30 seconds. When the counter rolled from 511 to 256, earlier versions discarded fresh reports and marked the telemetry offline after 90 seconds. Version 0.4.2 accepts the rollover and keeps the 90-second freshness rule.
+## Local use and the BLUETTI app
+
+**The proxy is off on new installs and upgrades from 0.4.2.** In this mode the integration is read-only, needs no account or Bluetooth, and sends no telemetry to BLUETTI or third parties. The remote app may show the station offline.
+
+To use the app alongside local Wi-Fi readings, open **Settings → Devices & services → BLUETTI Local Wi-Fi → Configure → BLUETTI app and cloud** for the relevant station.
+
+1. Enable the Wi-Fi proxy. Choose the BLUETTI server actually used by your station. Leave the proxy off if unsure.
+2. Read and confirm the warning. **The proxy is bidirectional.** It forwards device authentication, identifiers and measurements to the selected server over TCP 18760 without TLS encryption. The app can send commands, including output changes. Home Assistant continues reading locally. The integration does not ask for your app password.
+3. To return to local operation, turn the option off and save. Permission applies to one station and survives restarts. Saving network settings revokes it. Switching modes closes the data connection and readings may briefly become unavailable.
+
+If the server is unreachable or an acknowledgement times out, the receiver continues locally. It retries only on a fresh station connection. Toggle the option off and back on to retry sooner. Diagnostics distinguish permission from an actual connection. See the [network guide](docs/network.md).
+
+**Isolation limit.** Disabling the proxy prevents forwarding by Home Assistant. Firmware may still access the Internet independently, for instance when automatic rules are removed. A permanent Internet block requires a separate router policy for the station.
+
+The proxy is experimental. Version 0.5.0 tests use isolated Home Assistant and a simulated broker. The live app, physical PR30V2 and US endpoint still require validation.
+
+## Earlier tests on 0.4.2
+
+The EL30V2 sends a report about every 30 seconds. When the counter rolled from 511 to 256, earlier versions discarded fresh reports and marked the telemetry offline after 90 seconds. Version 0.4.2 accepts the rollover and keeps the 90-second freshness rule.
 
 On 16 December 2026, 118 tests passed in an isolated Home Assistant 2026.12.2 environment. A live EL30V2 showed continuous telemetry across reports 510 → 511 → 256 → 257. Earlier tests covered IoT firmware 8024.14 and Home Assistant 2026.10.4. Other models, firmware versions, regions and long-term reliability remain unverified. This project is independent of BLUETTI.
 
-Setup, options, all 23 entity names, and charging mode labels are available in English and Italian. Home Assistant handles language selection. Upgrading preserves existing entity IDs and custom names.
+Setup, options, all 23 entity names, and charging mode labels are available in English, Italian and Ukrainian. Home Assistant handles language selection. Upgrading preserves existing entity IDs and custom names.
 
 ## What it provides
 
@@ -33,7 +51,7 @@ Discovery runs continuously without a reload or manual entity definitions. HA's 
 
 The map is cross-checked with [the EL30V2 reference](https://github.com/Patrick762/bluetti-bt-lib/blob/main/bluetti_bt_lib/devices/el30v2.py) and passive Wi-Fi reports: **19 fields, 87 matching comparisons, at least four distinct cycles per field**. Decoding is independently implemented without a runtime BLE dependency. Version 0.4.0 passes **114 isolated tests** in HA 2026.10.4, covering late discovery, reload persistence, user-disabled entities and independent field expiry. Physical validation reads existing states without toggling outputs.
 
-There are no writable AC/DC output switches, firmware actions, reboot commands or automatic shutdown services. The component only emits bootstrap and MQTT transport acknowledgements. It does not forward cloud commands.
+There are no writable AC/DC output switches, firmware actions, reboot commands or automatic shutdown services. With the proxy off, the component only emits bootstrap and MQTT transport acknowledgements. Enabling the proxy allows remote commands via the app.
 
 ## Install
 
@@ -47,7 +65,7 @@ Select **Integration**, download **BLUETTI Local Wi-Fi**, enable preview version
 
 For a manual installation, copy `custom_components/bluetti_local` into your Home Assistant configuration's `custom_components` directory and restart Home Assistant.
 
-Then open **Settings → Devices & services → Add integration → BLUETTI Local Wi-Fi**. Enter a device name, the numeric device serial without the `EL30V2` prefix, the UPS's reserved IPv4 address, a local IPv4 address belonging to the Home Assistant host, and the receiver ports:
+Then open **Settings → Devices & services → Add integration → BLUETTI Local Wi-Fi**. Enter a device name, the numeric device serial with or without the `EL30V2` or `PR30V2` prefix, the UPS's reserved IPv4 address, a local IPv4 address belonging to the Home Assistant host, and the receiver ports:
 
 | Setting | Default |
 | --- | --- |
@@ -72,8 +90,8 @@ A data socket is also closed after 90 seconds without a new complete report, eve
 
 Choose **Direct DNS** to receive MQTT on a separate Home Assistant host without router DNAT or NET_ADMIN. Reserve the UPS/receiver addresses; the receiver must be reachable on TCP **18760**.
 
-- **External DNS:** configure an existing local resolver to rewrite the four observed BLUETTI gateway/broker names below to the Home Assistant IPv4 address. Ensure these names do not retain cloud AAAA answers. No built-in DNS socket is opened. Scope rewrites to this UPS where supported; global rewrites may affect other BLUETTI units.
-- **Built-in DNS:** the component listens on UDP/TCP **53** and returns its local receiver address. The port must be free, bindable and reachable from the LAN. Assign this DNS **only to the UPS**, using a per-device DHCP setting. It only serves that source address and those four names: do not assign it as the whole home's DNS or put a router DNS proxy in front of it.
+- **External DNS:** configure an existing local resolver to rewrite the five observed BLUETTI gateway/broker names below to the Home Assistant IPv4 address. Ensure these names do not retain cloud AAAA answers. No built-in DNS socket is opened. Scope rewrites to this UPS where supported; global rewrites may affect other BLUETTI units.
+- **Built-in DNS:** the component listens on UDP/TCP **53** and returns its local receiver address. The port must be free, bindable and reachable from the LAN. Assign this DNS **only to the UPS**, using a per-device DHCP setting. It only serves that source address and those five names: do not assign it as the whole home's DNS or put a router DNS proxy in front of it.
 
 The integration does not reconfigure an arbitrary router's DHCP/DNS. Confirm those settings in its guided flow, then verify two fresh complete reports. No external MQTT broker is needed. Home Assistant OS/container networking and DNS-port exposure still require checking; HACS cannot grant privileges or publish ports.
 
@@ -83,13 +101,13 @@ A separate-host, direct-DNS topology passed real DNS/MQTT and reconnection check
 
 ## Reconnection and offline operation
 
-The local DNS receiver supports the observed gateway/broker names `gw.bluettipower.com`, `gwpry.bluettipower.com`, `iotde.bluettipower.com` and `iot.bluettipower.com`, without an upstream DNS dependency. Supporting the historical generic broker alone is insufficient after a full reconnect.
+The local DNS receiver supports the observed gateway/broker names `gw.bluettipower.com`, `gwpry.bluettipower.com`, `iotus.bluettipower.com`, `iotde.bluettipower.com` and `iot.bluettipower.com`, without an upstream DNS dependency. Supporting the historical generic broker alone is insufficient after a full reconnect.
 
 The returned routing address is `47.254.169.86`; the UPS-only router DNAT keeps the connection local. Keeping the original routing address also avoids leaving a private receiver address cached in the UPS when reverting to its original network path.
 
 The bootstrap response matches the observed vendor timestamp format, UTC minus eight hours. This affects only the wire handshake. Home Assistant telemetry timestamps remain normal UTC and are displayed in Home Assistant's configured timezone.
 
-While local routing is enabled, the BLUETTI cloud app may show the device offline. Reverting requires removing the dedicated data and DNS rules and closing/reloading the local connection. No UPS power interruption is required for this network change.
+With local routing enabled and the proxy off, the BLUETTI cloud app may show the device offline. Reverting requires removing the dedicated data and DNS rules and closing/reloading the local connection. No UPS power interruption is required for this network change.
 
 ## Validated behavior and limits
 

@@ -10,10 +10,11 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import (DOMAIN, MODEL, DEFAULT_PORT, DEFAULT_DNS_PORT, CONF_DNS_PORT,
+from .const import (DOMAIN, MODEL, SUPPORTED_MODELS, DEFAULT_PORT, DEFAULT_DNS_PORT, CONF_DNS_PORT,
                     CONF_DEVICE_IP, CONF_LISTEN_HOST, CONF_LISTEN_PORT, CONF_NAME, CONF_SERIAL,
                     CONF_NETWORK_MODE, CONF_INTERFACE, NETWORK_MANUAL, NETWORK_AUTOMATIC,
                     NETWORK_DIRECT, CONF_DNS_SOURCE, DNS_BUILTIN, DNS_EXTERNAL)
+from .cloud import BROKERS, CONSENT, approved_broker
 from .netfilter import NetworkError, RouterRules, capabilities
 
 
@@ -25,6 +26,12 @@ def validate_config(data):
             raise ValueError("A local unicast IPv4 address is required")
         result[key] = str(address)
     serial = str(result[CONF_SERIAL]).strip()
+    # A pasted label and a numeric serial must lead to the same entry.
+    # Only the station's own messages determine its model.
+    for prefix in SUPPORTED_MODELS:
+        if serial.upper().startswith(prefix):
+            serial = serial[len(prefix):].strip()
+            break
     if not re.fullmatch(r"[0-9]{6,24}", serial):
         raise ValueError("Invalid device serial")
     result[CONF_SERIAL] = serial
@@ -67,7 +74,7 @@ def conflicting_entry(flow,data):
 def schema(defaults=None, include_serial=True):
     defaults = defaults or {}
     fields = {
-        vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, f"BLUETTI {MODEL}")): str,
+        vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "BLUETTI V2")): str,
         vol.Required(CONF_DEVICE_IP, description={"suggested_value": defaults.get(CONF_DEVICE_IP, "")}): str,
         vol.Required(CONF_LISTEN_HOST, description={"suggested_value": defaults.get(CONF_LISTEN_HOST, "")}): str,
         vol.Required(CONF_LISTEN_PORT, default=defaults.get(CONF_LISTEN_PORT, DEFAULT_PORT)): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
@@ -119,7 +126,46 @@ class BluettiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class BluettiOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        current = {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_menu(step_id="init", menu_options=["local", "app"])
+
+    async def async_step_app(self, user_input=None):
+        current = approved_broker(self.config_entry.options)
+        if user_input is not None:
+            if user_input.get("cloud_proxy") is False:
+                return self._save_app(None)
+            if user_input.get("cloud_proxy") is True:
+                return await self.async_step_consent()
+        return self.async_show_form(step_id="app", data_schema=vol.Schema({
+            vol.Required("cloud_proxy", default=current is not None): bool,
+        }))
+
+    async def async_step_consent(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            host = user_input.get("cloud_broker")
+            if user_input.get("allow_remote") is True and host in BROKERS:
+                return self._save_app(host)
+            errors["base"] = "consent_required"
+        return self.async_show_form(step_id="consent", data_schema=vol.Schema({
+            vol.Required("cloud_broker"): selector.SelectSelector(selector.SelectSelectorConfig(
+                options=list(BROKERS), mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Required("allow_remote", default=False): bool,
+        }), errors=errors, description_placeholders={
+            "device_ip": self.config_entry.options.get(CONF_DEVICE_IP, self.config_entry.data[CONF_DEVICE_IP])
+        })
+
+    def _save_app(self, host):
+        options = dict(self.config_entry.options)
+        for key in ("cloud_proxy", "cloud_broker", "cloud_consent"):
+            options.pop(key, None)
+        if host is not None:
+            options.update(cloud_proxy=True, cloud_broker=host, cloud_consent=CONSENT)
+        return self.async_create_entry(title="", data=options)
+
+    async def async_step_local(self, user_input=None):
+        # A network edit may select a different station. Require fresh consent.
+        current = {k: v for k, v in {**self.config_entry.data, **self.config_entry.options}.items()
+                   if not k.startswith("cloud_")}
         errors = {}
         if user_input is not None:
             try:
@@ -136,7 +182,7 @@ class BluettiOptionsFlow(config_entries.OptionsFlow):
                         self._pending = data
                         return await self.async_step_network()
                     return self.async_create_entry(title="", data={k: v for k, v in data.items() if k != CONF_SERIAL})
-        return self.async_show_form(step_id="init", data_schema=schema({**current, **(user_input or {})}, include_serial=False), errors=errors)
+        return self.async_show_form(step_id="local", data_schema=schema({**current, **(user_input or {})}, include_serial=False), errors=errors)
 
     async def async_step_network(self, user_input=None):
         return await network_step(self, user_input, options=True)

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 import time
 
-from .const import MODEL, SENSORS, STALE_SECONDS
+from .const import SENSORS, STALE_SECONDS
 from .protocol import FIELD_MAP, OUTPUT_FIELD_MAP
 from .discovery import Discovery
 
@@ -35,7 +35,7 @@ class BluettiDevice:
         self.device_id = serial
         self.sn = serial
         self.name = name
-        self.model = MODEL
+        self.model = None
         self.manufacturer = "Bluetti"
         self.states = [BluettiState(code, field, sensor_info={"sensorType": kind})
                        for code, field, kind in SENSORS]
@@ -136,7 +136,7 @@ class BluettiDevice:
             "report_cycle": self.report_cycle,
             "valid_samples": self.valid_samples,
             "stale_after_seconds": STALE_SECONDS,
-            "read_only": True,
+            "read_only": getattr(self, "cloud_status", {}).get("state", "off") == "off",
         }
 
     @property
@@ -148,5 +148,5 @@ class BluettiDevice:
             "report_cycle": self.output_report_cycle,
             "valid_samples": self.valid_output_samples,
             "stale_after_seconds": STALE_SECONDS,
-            "read_only": True,
+            "read_only": getattr(self, "cloud_status", {}).get("state", "off") == "off",
         }

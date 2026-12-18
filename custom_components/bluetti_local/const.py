@@ -2,7 +2,9 @@
 
 DOMAIN = "bluetti_local"
 INTEGRATION_NAME = "BLUETTI Local Wi-Fi"
+# Retain the original prefix for existing config entry IDs and router rules.
 MODEL = "EL30V2"
+SUPPORTED_MODELS = (MODEL, "PR30V2")
 DEFAULT_PORT = 18760
 DEFAULT_DNS_PORT = 25354
 STALE_SECONDS = 90

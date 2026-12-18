@@ -11,6 +11,7 @@ BROKER_NAMES = frozenset({
     "gw.bluettipower.com",
     "gwpry.bluettipower.com",
     "iotde.bluettipower.com",
+    "iotus.bluettipower.com",
 })
 # Keep the observed vendor destination in the device's DNS cache. The router's
 # UPS-only DNAT keeps the connection local. Removing that rule then restores

@@ -4,11 +4,11 @@
     "step": {
       "user": {
         "title": "Collega BLUETTI sulla rete locale",
-        "description": "Monitoraggio locale in sola lettura. Automatica: Home Assistant sul router Linux. DNS diretto: collegamento LAN tramite DNS locale, anche con Home Assistant su un host separato; richiede la configurazione DNS/DHCP del router. Manuale: conserva il percorso esistente. Nessun account cloud o Bluetooth.",
+        "description": "Solo rete locale e sola lettura. Le misure restano nella LAN. L’integrazione non invia telemetria a BLUETTI né a terzi. Scegli Automatica su un router Linux, DNS diretto con un resolver locale o Manuale con regole di rete già configurate. In seguito puoi attivare il proxy cloud facoltativo nelle opzioni dell’integrazione.",
         "data": {
           "name": "Nome dispositivo",
           "device_ip": "Indirizzo IPv4 dell’UPS",
-          "serial": "Numero di serie dell’UPS, senza EL30V2",
+          "serial": "Numero di serie dell’UPS, con o senza prefisso EL30V2 o PR30V2",
           "listen_host": "Indirizzo IPv4 locale di Home Assistant",
           "listen_port": "Porta del ricevitore",
           "dns_port": "Porta DNS locale dell’UPS",
@@ -25,7 +25,7 @@
       },
       "direct_dns": {
         "title": "DNS diretto e collegamento LAN",
-        "description": "Il Bluetti {device_ip} deve risolvere i quattro nomi BLUETTI verso {receiver_ip} e collegarsi alla porta 18760. Scegli un DNS locale esistente o il DNS integrato sulla porta 53. Quello integrato risponde solo all’UPS: assegnalo via DHCP soltanto a questo dispositivo, senza proxy DNS del router. Con un DNS esterno crea le riscritture per iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com e iotde.bluettipower.com. Il ricevitore MQTT è nel plugin. Nessun blocco Internet permanente viene creato.",
+        "description": "Il Bluetti {device_ip} deve risolvere i cinque nomi BLUETTI verso {receiver_ip} e collegarsi alla porta 18760. Scegli un DNS locale esistente o il DNS integrato sulla porta 53. Quello integrato risponde solo all’UPS: assegnalo via DHCP soltanto a questo dispositivo, senza proxy DNS del router. Con un DNS esterno crea le riscritture per iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com, iotus.bluettipower.com e iotde.bluettipower.com. Il ricevitore MQTT è nel plugin. Nessun blocco Internet permanente viene creato.",
         "data": {
           "dns_source": "Origine DNS",
           "confirm_dns": "Ho predisposto DNS e DHCP per collegare il solo UPS al ricevitore locale"
@@ -49,18 +49,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Collegamento locale BLUETTI",
-        "description": "Monitoraggio locale in sola lettura. Automatica: Home Assistant sul router Linux. DNS diretto: collegamento LAN tramite DNS locale, anche con Home Assistant su un host separato; richiede la configurazione DNS/DHCP del router. Manuale: conserva il percorso esistente. Nessun account cloud o Bluetooth.",
-        "data": {
-          "name": "Nome dispositivo",
-          "device_ip": "Indirizzo IPv4 dell’UPS",
-          "listen_host": "Indirizzo IPv4 locale di Home Assistant",
-          "listen_port": "Porta del ricevitore",
-          "dns_port": "Porta DNS locale dell’UPS",
-          "network_mode": "Configurazione della rete"
-        }
-      },
       "network": {
         "title": "Configura la rete del solo UPS",
         "description": "Home Assistant deve funzionare sul router Linux dell’UPS. Crea tre reindirizzamenti del solo {device_ip} verso {receiver_ip}. Servono due letture nuove entro tre minuti. Arresto, ricarica, disattivazione o rimozione eliminano le sue regole. Nessun blocco Internet permanente o comando AC/DC.",
@@ -71,10 +59,44 @@
       },
       "direct_dns": {
         "title": "DNS diretto e collegamento LAN",
-        "description": "Il Bluetti {device_ip} deve risolvere i quattro nomi BLUETTI verso {receiver_ip} e collegarsi alla porta 18760. Scegli un DNS locale esistente o il DNS integrato sulla porta 53. Quello integrato risponde solo all’UPS: assegnalo via DHCP soltanto a questo dispositivo, senza proxy DNS del router. Con un DNS esterno crea le riscritture per iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com e iotde.bluettipower.com. Il ricevitore MQTT è nel plugin. Nessun blocco Internet permanente viene creato.",
+        "description": "Il Bluetti {device_ip} deve risolvere i cinque nomi BLUETTI verso {receiver_ip} e collegarsi alla porta 18760. Scegli un DNS locale esistente o il DNS integrato sulla porta 53. Quello integrato risponde solo all’UPS: assegnalo via DHCP soltanto a questo dispositivo, senza proxy DNS del router. Con un DNS esterno crea le riscritture per iot.bluettipower.com, gw.bluettipower.com, gwpry.bluettipower.com, iotus.bluettipower.com e iotde.bluettipower.com. Il ricevitore MQTT è nel plugin. Nessun blocco Internet permanente viene creato.",
         "data": {
           "dns_source": "Origine DNS",
           "confirm_dns": "Ho predisposto DNS e DHCP per collegare il solo UPS al ricevitore locale"
+        }
+      },
+      "local": {
+        "title": "Collegamento locale BLUETTI",
+        "description": "Salvare la rete disattiva anche un eventuale proxy. Solo rete locale e sola lettura. Le misure restano nella LAN. L’integrazione non invia telemetria a BLUETTI né a terzi. Scegli Automatica su un router Linux, DNS diretto con un resolver locale o Manuale con regole di rete già configurate.",
+        "data": {
+          "name": "Nome dispositivo",
+          "device_ip": "Indirizzo IPv4 dell’UPS",
+          "listen_host": "Indirizzo IPv4 locale di Home Assistant",
+          "listen_port": "Porta del ricevitore",
+          "dns_port": "Porta DNS locale dell’UPS",
+          "network_mode": "Configurazione della rete"
+        }
+      },
+      "init": {
+        "title": "BLUETTI Local Wi-Fi",
+        "menu_options": {
+          "local": "Rete e misure locali",
+          "app": "App BLUETTI e cloud"
+        }
+      },
+      "app": {
+        "title": "App BLUETTI e cloud",
+        "description": "Spento per impostazione predefinita. Con il proxy spento il componente funziona solo in locale e non invia telemetria esterna. Il router controlla l’accesso a Internet della batteria. Il cambio di modalità riconnette la batteria.",
+        "data": {
+          "cloud_proxy": "Abilita il proxy Wi-Fi per l’app BLUETTI"
+        }
+      },
+      "consent": {
+        "title": "Autorizza il collegamento al cloud",
+        "description": "Il traffico Wi-Fi di {device_ip} passa anche a BLUETTI via TCP 18760 senza cifratura TLS. Include identificativi, autenticazione e misure. L’app può inviare comandi, anche alle uscite. Home Assistant continua a leggere via Wi-Fi. Scegli solo il server della batteria. Il consenso resta attivo dopo i riavvii finché lo disattivi.",
+        "data": {
+          "cloud_broker": "Server BLUETTI della batteria",
+          "allow_remote": "Autorizzo l’invio dei dati e i comandi remoti"
         }
       }
     },
@@ -87,7 +109,8 @@
       "kernel_too_old": "La gestione automatica richiede Linux 4.18 o successivo.",
       "network_confirmation_required": "Serve la conferma esplicita delle regole e della topologia.",
       "invalid_router_network": "Controlla l’interfaccia LAN e l’indirizzo locale del ricevitore.",
-      "direct_dns_confirmation_required": "Conferma prima la configurazione DNS/DHCP."
+      "direct_dns_confirmation_required": "Conferma prima la configurazione DNS/DHCP.",
+      "consent_required": "Per attivare il proxy serve il consenso esplicito."
     }
   },
   "selector": {

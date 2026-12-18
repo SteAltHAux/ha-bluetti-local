@@ -105,3 +105,14 @@ class DNSSocketTests(unittest.IsolatedAsyncioTestCase):
                     s.bind(('127.0.0.1',self.port))
         finally:
             writer.close();await writer.wait_closed()
+
+
+class RegionalBrokerTests(unittest.TestCase):
+    def test_us_broker_is_explicitly_supported(self):
+        for kind in (1, 28, 255):
+            result = answer(query('IOTUS.BLUETTIPOWER.COM', kind), '192.0.2.1')
+            self.assertEqual(result[3] & 15, 0)
+            self.assertEqual(struct.unpack_from('>H',result,6)[0], int(kind != 28))
+            if kind != 28:
+                self.assertEqual(result[-4:], socket.inet_aton('192.0.2.1'))
+        self.assertEqual(answer(query('iotus.bluettipower.com.example.org'), '192.0.2.1')[3] & 15, 5)

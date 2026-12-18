@@ -9,9 +9,9 @@ from custom_components.bluetti_local.profile import FIELDS, PROFILE, decode_fiel
 from test_protocol import report, Protocol, publish, identify
 
 
-def full_reports(cycle):
+def full_reports(cycle, name="EL30V2"):
     values = {102: 99, 104: 6, 140: 26, 142: 68, 144: 0, 146: 276}
-    model = b"EL30V2".ljust(12, b"\0")
+    model = name.encode("ascii").ljust(12, b"\0")
     wire = b"".join(model[i:i+2][::-1] for i in range(0, len(model), 2))
     values.update({110+i: word for i, word in enumerate(struct.unpack(">6H", wire))})
     values.update({116+i: (123456789 >> (16*i)) & 65535 for i in range(4)})

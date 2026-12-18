@@ -2,13 +2,29 @@
 
 [English documentation](README.en.md) · [Configurazione di rete](docs/network.md)
 
-Integrazione sostitutiva in sola lettura per BLUETTI Elite 30 V2 (EL30V2), derivata dall’integrazione ufficiale BLUETTI 1.0.5. Riceve i dati dell’UPS sulla rete Wi-Fi locale e funziona senza account cloud o collegamento Bluetooth.
+**Anteprima 0.5.0** per Elite 30 V2 (EL30V2) e Premium 30 V2 (PR30V2). Home Assistant riceve le misure tramite Wi-Fi. Il componente deriva in parte dall’integrazione ufficiale BLUETTI 1.0.5.
+
+## Uso locale e app BLUETTI
+
+**Il proxy è spento sulle nuove installazioni e negli aggiornamenti dalla 0.4.2.** In questa modalità il componente è in sola lettura, funziona senza account o Bluetooth e non invia telemetria a BLUETTI o a terzi. L’app da remoto può mostrare la batteria offline.
+
+Per usare l’app insieme alle misure Wi-Fi locali apri **Impostazioni → Dispositivi e servizi → BLUETTI Local Wi-Fi → Configura → App BLUETTI e cloud** sulla batteria interessata.
+
+1. Attiva il proxy Wi-Fi. Seleziona il server BLUETTI effettivamente usato dalla batteria. Se hai dubbi, lascia il proxy spento.
+2. Leggi l’avviso e conferma. **Il proxy è bidirezionale.** Trasmette al server scelto l’autenticazione del dispositivo, gli identificativi e le misure su TCP 18760 senza cifratura TLS. L’app può inviare comandi, anche alle uscite. Home Assistant continua a leggere le misure locali. Il componente non richiede la password dell’app.
+3. Per tornare alla sola modalità locale disattiva l’opzione e salva. Il consenso è separato per batteria e persiste ai riavvii. Salvare la configurazione di rete lo revoca. Il cambio di modalità chiude la sessione dati e può rendere brevemente indisponibili le letture.
+
+Se il server è irraggiungibile o manca una conferma, il ricevitore continua in locale. Riprova solo alla prossima connessione della batteria. Per anticiparla, spegni e riattiva l’opzione. La diagnostica distingue il consenso dalla connessione effettiva. Vedi la [guida di rete](docs/network.md).
+
+**Limite di isolamento.** Il proxy spento impedisce l’inoltro da Home Assistant. Il firmware potrebbe raggiungere Internet autonomamente, per esempio quando le regole automatiche vengono rimosse. Per l’isolamento permanente serve un blocco sul router dedicato alla batteria.
+
+Il proxy è sperimentale. Le prove della 0.5.0 usano Home Assistant isolato e un server simulato. Restano da verificare l’app reale, la PR30V2 fisica e il collegamento al server USA.
 
 Il dominio `bluetti_local` è indipendente da `bluetti` e `bluetti_bt`. La disinstallazione delle altre integrazioni non rimuove questo componente.
 
 ## Stato del lavoro
 
-Versione **0.4.2 in anteprima**. La EL30V2 invia un rapporto ogni 30 secondi circa. Dopo il rapporto 511, il contatore riparte da 256. Le versioni precedenti scartavano quei dati come vecchi e, dopo 90 secondi senza campioni accettati, segnalavano la perdita di telemetria. La 0.4.2 riconosce il nuovo ciclo e mantiene la soglia di 90 secondi.
+**Storico della 0.4.2.** La EL30V2 invia un rapporto ogni 30 secondi circa. Dopo il rapporto 511, il contatore riparte da 256. Le versioni precedenti scartavano quei dati come vecchi e, dopo 90 secondi senza campioni accettati, segnalavano la perdita di telemetria. La 0.4.2 riconosce il nuovo ciclo e mantiene la soglia di 90 secondi.
 
 Il 16 dicembre 2026 la versione 0.4.2 ha superato 118 test in Home Assistant 2026.12.2 isolato. Su una EL30V2 reale abbiamo osservato la sequenza 510 → 511 → 256 → 257 senza interruzioni nella telemetria. Le prove precedenti sul protocollo includevano il firmware IoT 8024.14, il confronto con la mappa dei registri e la verifica diretta del ricevitore. Rimane da verificare la stabilità prolungata.
 
@@ -16,7 +32,7 @@ Il supporto di altri modelli BLUETTI richiede prove e mappe registri dedicate.
 
 Collaudo del 2 novembre 2026: 53 test superati in Home Assistant 2026.10.4 isolato, più letture reali riuscite dopo un riavvio di Home Assistant e dopo la ricarica dell’integrazione. Sono stati controllati checksum, coerenza dei campioni e DNS locale. Il collaudo non include un’interruzione dell’alimentazione dell’UPS né dimostra ancora la stabilità per giorni o settimane.
 
-Dalla 0.4.1 la configurazione, le opzioni, i nomi delle 23 entità e gli stati della modalità di ricarica sono disponibili in italiano e in inglese. Home Assistant usa le proprie impostazioni di lingua. Gli aggiornamenti conservano gli ID e i nomi personalizzati delle entità.
+Dalla 0.5.0 la configurazione, le opzioni, i nomi delle 23 entità e gli stati della modalità di ricarica sono disponibili in italiano, inglese e ucraino. Home Assistant usa le proprie impostazioni di lingua. Gli aggiornamenti conservano gli ID e i nomi personalizzati delle entità.
 
 ## Icona locale
 
@@ -80,7 +96,7 @@ Il repository è utilizzabile come repository personalizzato: non è dichiarato 
 1. Copia la cartella `custom_components/bluetti_local` nella cartella `custom_components` della configurazione di Home Assistant.
 2. Riavvia Home Assistant per caricare il nuovo componente.
 3. Apri **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → BLUETTI Local Wi-Fi**.
-4. Indica il nome desiderato, l’IP riservato all’UPS, il suo numero di serie senza il prefisso `EL30V2`, l’IP locale raggiungibile di Home Assistant e le porte dei ricevitori: normalmente `18760` per i dati e `25354` per il DNS locale dell’UPS.
+4. Indica il nome desiderato, l’IP riservato all’UPS, il suo numero di serie con o senza il prefisso `EL30V2` o `PR30V2`, l’IP locale raggiungibile di Home Assistant e le porte dei ricevitori: normalmente `18760` per i dati e `25354` per il DNS locale dell’UPS.
 5. In modalità **Automatica** scegli l’interfaccia LAN e conferma le tre regole del solo UPS; in modalità **Manuale** configura il percorso sul router come descritto nella guida.
 6. Verifica almeno due letture complete, la data dell’ultima lettura e il comportamento alla disconnessione. Completa queste verifiche prima di rimuovere le precedenti integrazioni.
 
@@ -106,7 +122,7 @@ Questa modalità collega il Bluetti direttamente al ricevitore MQTT di Home Assi
 
 1. Riserva un IP all'UPS e all'host Home Assistant; il ricevitore deve essere raggiungibile dalla LAN sulla porta TCP **18760**.
 2. Scegli **DNS diretto** nella procedura guidata.
-3. Se hai già un resolver locale, scegli **DNS esterno** e crea quattro riscritture A verso l'IP di Home Assistant: `iot.bluettipower.com`, `gw.bluettipower.com`, `gwpry.bluettipower.com`, `iotde.bluettipower.com`. Il componente non apre il proprio socket DNS in questa variante. Verifica che non restino risposte AAAA dirette al cloud per questi nomi. Le riscritture globali possono interessare altri dispositivi Bluetti: usa l'ambito del singolo client, se il resolver lo consente.
+3. Se hai già un resolver locale, scegli **DNS esterno** e crea cinque riscritture A verso l'IP di Home Assistant: `iot.bluettipower.com`, `gw.bluettipower.com`, `gwpry.bluettipower.com`, `iotus.bluettipower.com`, `iotde.bluettipower.com`. Il componente non apre il proprio socket DNS in questa variante. Verifica che non restino risposte AAAA dirette al cloud per questi nomi. Le riscritture globali possono interessare altri dispositivi Bluetti: usa l'ambito del singolo client, se il resolver lo consente.
 4. In alternativa scegli **DNS integrato**: ascolta sull'IP di Home Assistant, UDP/TCP **53**, e risponde soltanto all'IP dell'UPS con l'indirizzo del ricevitore. La porta deve essere disponibile e accessibile dalla LAN, con i permessi di bind necessari. Assegna questo DNS tramite una voce DHCP dedicata al solo UPS. **Non impostarlo come DNS generale della casa**: non risolve altri domini o client e non accetta un proxy DNS del router come sorgente.
 5. Conferma DNS/DHCP e verifica campioni completi nuovi. Nessuna regola NAT viene creata. Il ricevitore MQTT resta dentro l'integrazione: non occorre un broker separato.
 
@@ -122,11 +138,11 @@ Le regole possono essere DNAT limitati a IP dell’UPS, interfaccia LAN e porta 
 
 La topologia collaudata ha Home Assistant Container in rete host sul router Linux. La [guida di rete](docs/network.md) contiene un esempio limitato a questa topologia, verifiche e rimozione delle sole regole dedicate. Un’installazione Home Assistant separata dal router richiede una valutazione del percorso di ritorno: il solo DNAT può non bastare.
 
-Con il percorso locale attivo, l’app Bluetti può indicare l’unità offline nel cloud. Il ricevitore risponde a CONNECT, SUBSCRIBE e PING e conferma le eventuali pubblicazioni QoS 1; non inoltra i comandi cloud.
+Con il proxy spento e il percorso locale attivo, l’app Bluetti può indicare l’unità offline nel cloud. Il ricevitore risponde a CONNECT, SUBSCRIBE e PING e conferma le eventuali pubblicazioni QoS 1; non inoltra i comandi cloud.
 
 Per il ripristino rimuovi le tre regole dedicate, dati e DNS, e riconnetti o scarica questa integrazione: l’UPS torna a tentare il collegamento alla destinazione originale. In modalità Automatica il componente ricrea le proprie regole all’avvio; in modalità Manuale la persistenza resta affidata alla configurazione del router.
 
-Il DNS locale risponde per `iot.bluettipower.com`, `gw.bluettipower.com`, `gwpry.bluettipower.com` e `iotde.bluettipower.com`; rifiuta altre richieste e non fa ricerche su Internet. Gateway iniziale e broker europeo servono entrambi per una riconnessione completa dell’EL30V2: supportare solo il primo nome storico permette di funzionare con la cache già popolata, ma impedisce il recupero successivo. Restituisce l’indirizzo di instradamento del broker osservato, `47.254.169.86`, mentre il DNAT del solo UPS mantiene il collegamento dentro la LAN. Questo evita di lasciare nella cache dell’UPS l’indirizzo privato del ricevitore quando ripristini il percorso originale. Le risposte AAAA non contengono indirizzi IPv6 cloud.
+Il DNS locale risponde per `iot.bluettipower.com`, `gw.bluettipower.com`, `gwpry.bluettipower.com`, `iotus.bluettipower.com` e `iotde.bluettipower.com`; rifiuta altre richieste e non fa ricerche su Internet. Gateway iniziale e broker europeo servono entrambi per una riconnessione completa dell’EL30V2: supportare solo il primo nome storico permette di funzionare con la cache già popolata, ma impedisce il recupero successivo. Restituisce l’indirizzo di instradamento del broker osservato, `47.254.169.86`, mentre il DNAT del solo UPS mantiene il collegamento dentro la LAN. Questo evita di lasciare nella cache dell’UPS l’indirizzo privato del ricevitore quando ripristini il percorso originale. Le risposte AAAA non contengono indirizzi IPv6 cloud.
 
 Il timestamp del messaggio iniziale segue il formato osservato sul servizio di bootstrap, UTC meno otto ore. Questo adattamento riguarda soltanto il protocollo: le date dei sensori e della freschezza restano in UTC, visualizzate nel fuso orario di Home Assistant.
 

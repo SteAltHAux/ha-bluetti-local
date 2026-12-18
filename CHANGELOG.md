@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-18 (preview)
+
+- Keep Wi-Fi readings local by default. Add an optional per-station app proxy with separate consent for data transmission and remote control. Traffic to BLUETTI uses TCP 18760 without TLS.
+- Continue local decoding if the broker is unreachable, silent or disconnected. Never reconnect the broker halfway through a station session.
+- Support PR30V2 and EL30V2, reject inconsistent models, preserve existing entity IDs and use entry-scoped Home Assistant device lookup.
+- Add the US hostname to local DNS, Ukrainian translations and actual integration version in diagnostics.
+- Thanks to [stone-rob in #2](https://github.com/citroale90/ha-bluetti-local/pull/2) for the US hostname and [SteAltHAux in #3](https://github.com/citroale90/ha-bluetti-local/pull/3) for the PR30V2 report, app proxy proposal and Ukrainian translation adapted here.
+
 ## 0.4.2 - 2026-12-16 (preview)
 
 - Handle the low-byte rollover of EL30V2 0x01xx report cycles for numeric telemetry, AC/DC indicators and discovered fields.

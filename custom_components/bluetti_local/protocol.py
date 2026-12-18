@@ -1,9 +1,9 @@
-"""EL30V2 read-only local MQTT protocol and validated telemetry decoder.
+"""BLUETTI V2 read-only local MQTT protocol and validated telemetry decoder.
 
-The register framing and map were verified against this device's passive capture.
+The register framing and map were verified against passive EL30V2 captures.
 The V2 MQTT responses match an actual cloud reconnect capture byte for byte;
 the local endpoint was also tested successfully with that EL30V2.
-The receiver can only send transport acknowledgements, never MQTT publications
+The local decoder can only generate transport acknowledgements, never MQTT publications
 or device register/control commands. Raw identities and credentials are not logged.
 """
 from __future__ import annotations
@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 import struct
 import time
+
+from .const import SUPPORTED_MODELS
+from .profile import PROFILE, decode_field
 
 MAX_PACKET = 65536
 FIELD_MAP = {
@@ -154,7 +157,7 @@ def remaining_length(value):
 
 class Protocol:
     """Vendor prelude plus the transport subset needed for unsolicited reports."""
-    def __init__(self, on_sample, epoch=None, expected_iot=None, expected_serial=None, *, on_output_status=None, on_report=None):
+    def __init__(self, on_sample, epoch=None, expected_iot=None, expected_serial=None, *, on_output_status=None, on_report=None, on_model=None, allow_puback=False):
         self.buffer = bytearray()
         self.samples = Samples()
         self.on_sample = on_sample
@@ -166,8 +169,52 @@ class Protocol:
         self.expected_serial = expected_serial
         self.iot_seen = False
         self.mqtt_seen = False
-        self.model_seen = False
+        self.allow_puback = allow_puback
+        self.detected_model = None
+        self.on_model = on_model
         self.publish_count = 0
+
+    @property
+    def model_seen(self):
+        return self.detected_model is not None
+
+    def _identify(self, model, serial):
+        if model not in SUPPORTED_MODELS or not serial:
+            raise ValueError('unexpected model')
+        if self.expected_serial is not None and serial != self.expected_serial:
+            raise ValueError('unexpected device')
+        if self.detected_model is not None:
+            if model != self.detected_model:
+                raise ValueError('model changed during session')
+            return
+        self.detected_model = model
+        if self.on_model is not None:
+            self.on_model(model)
+
+    def _identify_topic(self, topic, prefix):
+        parts = topic.split(b'/')
+        if len(parts) != 3 or parts[0] != prefix:
+            raise ValueError('unexpected device topic')
+        self._identify(parts[1].decode('ascii'), parts[2].decode('ascii'))
+
+    def _check_report_model(self, payload):
+        # A partial or blank register is not evidence of a different model.
+        field = PROFILE["reported_model"]
+        # Do not perform a second CRC pass for voltage and AC/DC-only blocks.
+        if len(payload) < 17 or payload[10:12] != b'\x01\x10':
+            return
+        start, count = struct.unpack_from('>HH', payload, 12)
+        if not (start <= field.address and field.address + field.words <= start + count):
+            return
+        try:
+            _report_registers(payload)
+            offset = 17 + 2 * (field.address - start)
+            model = decode_field(field, payload[offset:offset + 2 * field.words], self.expected_serial)
+        except ValueError:
+            # The normal field and CRC validators handle missing/invalid values.
+            return
+        if model != self.detected_model:
+            raise ValueError('report model does not match session')
 
     def feed(self, incoming):
         self.buffer.extend(incoming)
@@ -192,11 +239,8 @@ class Protocol:
                     replies.append(b'\x00\x01\x00\x04' + self.epoch().to_bytes(4, 'big'))
                 elif kind == 2 and self.mqtt_seen:
                     name = body.decode('ascii')
-                    if not name.startswith('EL30V2&'):
-                        raise ValueError('unexpected model')
-                    if self.expected_serial is not None and name.split('&', 1)[1] != self.expected_serial:
-                        raise ValueError('unexpected device')
-                    self.model_seen = True
+                    model, _, serial = name.partition('&')
+                    self._identify(model, serial)
                     replies.append(b'\x00\x02\x00\x01\x01')
                 else:
                     raise ValueError('vendor prelude order')
@@ -262,12 +306,12 @@ class Protocol:
                         raise ValueError('invalid subscription length')
                     topic = body[position:position + size]
                     position += size
-                    if self.expected_serial is not None and topic == ('SUB/EL30V2/' + self.expected_serial).encode():
-                        self.model_seen = True
                     qos = body[position]
                     position += 1
                     if qos > 2:
                         raise ValueError('invalid QoS')
+                    if self.expected_serial is not None and topic.startswith(b'SUB/'):
+                        self._identify_topic(topic, b'SUB')
                     grants.append(0)
                 replies.append(b'\x90' + remaining_length(2 + len(grants)) + body[:2] + grants)
             elif kind == 3:
@@ -277,12 +321,7 @@ class Protocol:
                 if not topic_size or topic_size > 256 or 2 + topic_size > len(body):
                     raise ValueError('topic size')
                 topic = body[2:2 + topic_size]
-                if self.expected_serial is not None:
-                    expected = ('PUB/EL30V2/' + self.expected_serial).encode()
-                    if topic != expected:
-                        raise ValueError('unexpected report topic')
-                    self.model_seen = True
-                elif not self.model_seen:
+                if self.expected_serial is None and not self.model_seen:
                     raise ValueError('unidentified report model')
                 position = 2 + topic_size
                 qos = (flags >> 1) & 3
@@ -294,6 +333,8 @@ class Protocol:
                     packet_id = body[position:position + 2]
                     position += 2
                     replies.append(b'\x40\x02' + packet_id)
+                self._identify_topic(topic, b'PUB')
+                self._check_report_model(body[position:])
                 self.publish_count += 1
                 sample = self.samples.receive(body[position:])
                 if sample is not None:
@@ -304,6 +345,9 @@ class Protocol:
                         self.on_output_status(status)
                 if self.on_report is not None:
                     self.on_report(body[position:])
+            elif kind == 4 and self.allow_puback and self.mqtt_seen and not flags and len(body) == 2:
+                # The station can acknowledge an app publication in proxy mode.
+                continue
             elif kind == 12 and flags == 0 and not body and self.mqtt_seen:
                 replies.append(b'\xd0\x00')
             elif kind == 14 and flags == 0 and not body:

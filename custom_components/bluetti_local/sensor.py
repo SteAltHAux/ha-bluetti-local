@@ -77,6 +77,15 @@ class LastSampleSensor(BluettiSensor):
         self._attr_icon = "mdi:clock-check-outline"
 
     @property
+    def extra_state_attributes(self):
+        attributes = dict(super().extra_state_attributes)
+        status = getattr(self._device, "cloud_status", {})
+        if status.get("state", "off") != "off":
+            attributes["cloud_proxy_state"] = status["state"]
+            attributes["last_cloud_publication"] = status["last_publication"]
+        return attributes
+
+    @property
     def native_value(self):
         return self._device.last_successful_poll
 

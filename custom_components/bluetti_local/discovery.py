@@ -118,7 +118,7 @@ class Discovery:
     @property
     def diagnostics(self):
         # Keys/counts only: never include serial, raw payloads or field values.
-        return {"profile": "EL30V2", "known_readable_fields": len(FIELDS),
+        return {"profile": self.device.model, "known_readable_fields": len(FIELDS),
                 "observed_fields": sorted(key for key, obs in self.observations.items() if obs.timestamp),
                 "confirmed_fields": sorted(self.confirmed),
                 "fresh_fields": sorted(key for key in self.confirmed if self.available(key)),

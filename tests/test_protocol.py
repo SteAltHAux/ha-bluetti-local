@@ -22,8 +22,8 @@ def connect_packet(client_id=b'IOT-test'):
 
 def prelude(kind,body):return kind.to_bytes(2,'big')+len(body).to_bytes(2,'big')+body
 
-def publish(payload):
-    topic=b'PUB/EL30V2/123456789'
+def publish(payload, model='EL30V2'):
+    topic=f'PUB/{model}/123456789'.encode()
     return packet(0x30,len(topic).to_bytes(2,'big')+topic+payload)
 
 
