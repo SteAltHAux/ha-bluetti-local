@@ -2,7 +2,7 @@
 
 [🇺🇦 Українська](#-українська) · [🇬🇧 English](#-english) · [🇮🇹 Italiano](#-italiano)
 
-Unofficial community fork of [citroale90/ha-bluetti-local](https://github.com) (based on **v0.4.2**).
+Unofficial community fork of [citroale90/ha-bluetti-local](https://github.com](https://github.com/citroale90/ha-bluetti-local) (based on **v0.4.2**).
 
 ---
 
@@ -17,7 +17,7 @@ Unofficial community fork of [citroale90/ha-bluetti-local](https://github.com) (
 
 ### Встановлення через HACS:
 1. У HACS відкрийте меню **Користувацькі репозиторії (Custom repositories)**.
-2. Додайте посилання `https://github.com` і виберіть категорію **Інтеграція (Integration)**.
+2. Додайте посилання `https://github.com/SteAltHAux/ha-bluetti-local` і виберіть категорію **Інтеграція (Integration)**.
 3. Завантажте **BLUETTI Local Wi-Fi**, перезапустіть Home Assistant та налаштуйте інтеграцію.
 
 > **УВАГА — ВИКОРИСТОВУЙТЕ НА ВЛАСНИЙ РИЗИК (USE AT YOUR OWN RISK):**
@@ -38,7 +38,7 @@ Unofficial community fork of **BLUETTI Local Wi-Fi** for Home Assistant (based o
 
 ### Installation via HACS:
 1. Open HACS and go to **Custom repositories**.
-2. Add `https://github.com` with category **Integration**.
+2. Add `https://github.com/SteAltHAux/ha-bluetti-local` with category **Integration**.
 3. Download **BLUETTI Local Wi-Fi**, restart Home Assistant, and configure the integration.
 
 > **DISCLAIMER — USE AT YOUR OWN RISK:**
@@ -59,7 +59,7 @@ Fork non ufficiale della community di **BLUETTI Local Wi-Fi** per Home Assistant
 
 ### Installazione tramite HACS:
 1. In HACS apri **Repository personalizzati**.
-2. Inserisci `https://github.com` e scegli la categoria **Integrazione**.
+2. Inserisci `https://github.com/SteAltHAux/ha-bluetti-local` e scegli la categoria **Integrazione**.
 3. Scarica **BLUETTI Local Wi-Fi**, riavvia Home Assistant e configura l'integrazione.
 
 > **AVVERTENZA — USA A TUO RISCHIO (USE AT YOUR OWN RISK):**
