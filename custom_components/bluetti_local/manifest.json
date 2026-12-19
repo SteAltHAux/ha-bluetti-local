@@ -3,10 +3,10 @@
   "name": "BLUETTI Local Wi-Fi (Elite 30 V2/Premium 30 V2 + Cloud through MITM proxy)",
   "codeowners": ["@citroale90", "@SteAltHAux"],
   "config_flow": true,
-  "documentation": "https://github.com / SteAltHAux / ha-bluetti-local",
+  "documentation": "https://github.com/SteAltHAux/ha-bluetti-local",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com / SteAltHAux / ha-bluetti-local / issues",
+  "issue_tracker": "https://github.com/SteAltHAux/ha-bluetti-local/issues",
   "requirements": [],
   "version": "0.4.2-fork.1"
 }
