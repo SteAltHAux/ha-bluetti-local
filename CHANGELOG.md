@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.5.1-fork.1] - 2026-12-21 (Community Fork by @SteAltHAux)
+
+Based on original **v0.5.1** (`citroale90/ha-bluetti-local`), which already integrated `PR30V2` support, the optional cloud proxy architecture, and Ukrainian localization from PR [#3](https://github.com/citroale90/ha-bluetti-local/pull/3).
+
+### Fixed
+- Hides empty cloud attributes until data is received, preventing invalid `1970` timestamps.
+
+### Added & Changed
+- **Progressive Cloud Watchdog**:
+  - Fully optional. Disabled by default.
+  - Configure a comma-separated reconnect backoff sequence in minutes (e.g. `0.1, 0.5, 1, 2, 5, 15, 60`). Minimum value is `0.05` (3s). Disabled when empty or `0`.
+  - Repeats the last interval from the sequence until the connection is restored.
+  - On cloud disconnect, restarts the local station connection so the battery reconnects and re-authenticates.
+  - Resets the retry counter after successful connection.
+  - Rejects invalid inputs.
+  - Updated watchdog settings apply on the fly without dropping an active session.
+- **Faster & Safer Cloud Bridge** *(restored from `0.4.2-fork.1`)*:
+  - Disabled packet buffering (`TCP_NODELAY`) on local and cloud sockets for instant command and telemetry delivery.
+  - Added write locking to prevent concurrent socket conflicts.
+- **Cloud Proxy Sensor** *(diagnostic entity)*:
+  - Disabled by default.
+  - Replaces `last_cloud_external_request` from `0.4.2-fork.1`.
+  - Reports the same proxy states as the `cloud_proxy_state` attribute in the original integration.
+  - Updates immediately on proxy state changes (delay removed).
+  - Exposes the remote server address, round-trip server ping (in ms), and last cloud publication time in attributes.
+  - Debounces last cloud publication updates (`3s`, restored from `0.4.2-fork.1`) to avoid UI flooding during active mobile app usage.
+  - Excludes fast-changing attributes (server ping and last publication) from recorder writes to keep history compact.
+  - Keeps `Last valid reading` clean and strictly local, without extra cloud attributes.
+
+### Updated
+- Ukrainian documentation (`README.uk.md`).
+- Ukrainian, English, and Italian translations for Watchdog and `Cloud Proxy Sensor`.
+
 ## 0.5.1 — 2026-12-18 (preview)
 
 - Add opt-in compact history. Keep packet metadata on diagnostics and suppress repeated identical measurement events without reconnecting the station.
@@ -12,6 +45,15 @@
 - Support PR30V2 and EL30V2, reject inconsistent models, preserve existing entity IDs and use entry-scoped Home Assistant device lookup.
 - Add the US hostname to local DNS, Ukrainian translations and actual integration version in diagnostics.
 - Thanks to [stone-rob in #2](https://github.com/citroale90/ha-bluetti-local/pull/2) for the US hostname and [SteAltHAux in #3](https://github.com/citroale90/ha-bluetti-local/pull/3) for the PR30V2 report, app proxy proposal and Ukrainian translation adapted here.
+
+## [0.4.2-fork.1] - 2026-12-18 (Community Fork by @SteAltHAux)
+
+### Added
+- **Multi-Model Support (`EL30V2` & `PR30V2`)**: Automatic model detection from MQTT prelude and `SUB`/`PUB` topics with live Home Assistant device registry updates (`device_registry.async_update_device`), while preserving `MODEL = "EL30V2"` for upstream compatibility.
+- **Optional Transparent Cloud MITM Bridge (`cloud_proxy`)**: Configurable boolean option (`false` by default) in both initial setup and integration options. When enabled, proxies station traffic to the BLUETTI cloud broker (`BROKER_ROUTING_ADDRESS:18760`) with thread-safe forwarding and automatic local fallback, enabling simultaneous Home Assistant monitoring and official mobile app access.
+- **External Cloud Request Sensor (`last_cloud_external_request`)**: Diagnostic timestamp sensor (`SensorDeviceClass.TIMESTAMP`) recording incoming cloud `PUBLISH` packets with a `3.0s` debounce window.
+- **Extended Bridge Diagnostics**: Added `cloud_proxy_enabled`, `cloud_connected`, `cloud_connects`, `cloud_disconnects`, `cloud_tx_bytes`, `cloud_rx_bytes`, `cloud_external_requests`, `last_cloud_external_request_age_s`, and `last_cloud_error` to receiver diagnostics.
+- **Documentation**: Added trilingual fork overview (`README.md` in Ukrainian, English, and Italian) with a *Use at your own risk* disclaimer, preserved Italian upstream docs as `README.it.md`, and added Ukrainian translation `README.uk.md`.
 
 ## 0.4.2 - 2026-12-16 (preview)
 
